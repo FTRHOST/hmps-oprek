@@ -11,13 +11,26 @@
    - Only verified admins (`isAdmin()` + `email_verified == true`) may create, update, or delete `portal_settings`. Public list queries are disabled (`allow list: if false`).
 3. **Candidate Result Lookup (`candidates/{candidateId}`)**:
    - Single-document `get` is permitted only with a valid `candidateId` matching `^[a-zA-Z0-9_\-]+$`, keyed by the secret `kodeUnik`.
-   - `allow list` is restricted exclusively to verified admins (`isAdmin()`) so public/unauthenticated users cannot enumerate candidates while `/mimin` admins can manage them.
+   - `allow list` is restricted exclusively to verified admins (`isAdmin()`), judge session holders (`hasJudgeSession()`), and queue admin session holders (`hasQueueAdminSession()`) so public/unauthenticated users cannot enumerate candidates while authenticated staff can manage them.
    - `divisi` is restricted to `['Humas', 'RnD', 'Medinfo', 'PSDM', 'Ecotif']`.
    - `status` is restricted to `['DITERIMA', 'CADANGAN', 'BELUM LOLOS']`.
    - Only verified admins may create, update, or delete candidate documents, with `createdAt` immutable and `updatedAt == request.time`.
 4. **Admin Registry (`admins/{adminId}`)**:
    - Users may only read their own `/admins/{uid}` document (`request.auth.uid == adminId`), unless they are the verified primary admin (`isPrimaryAdmin()`).
    - Listing, adding, updating, and removing `/admins/{adminId}` records are restricted exclusively to the verified primary admin (`fathironmy4@gmail.com` with `email_verified == true`), blocking self-promotion.
+5. **Applicant Profile Fields (`candidates/{candidateId}`)**:
+   - Besides the core selection fields, admin imports may store applicant profile data (`email`, `noHp`, `tempatTanggalLahir`, `angkatan`, `alamatDomisili`, `motivasi`, `divisiAlternatif`, `alasanDivisi`, `cv`, `suratKesanggupan`, `ktmKhs`, `portofolio`, `fotoFormal`, `buktiFollow`) plus assessment results (`assessments`, `totalScore`), each bounded by an explicit maximum size.
+6. **Judge Registry (`judges/{judgeId}`) & Judge Sessions (`judge_sessions/{sessionUid}`)**:
+   - `judges` documents may only be read by admins, or by a judge session holder for its own `judgeId`. Password disimpan sebagai `passwordHash` (PBKDF2-SHA256), tidak ada plaintext password.
+   - Penilai login di portal `/penilai` memakai Firebase Anonymous Auth lalu membuat `/judge_sessions/{uid}`. Rules hanya mengizinkan pembuatan sesi jika `judgeHash` yang dikirim sama persis dengan `passwordHash` di `/judges/{judgeId}`.
+   - Pemegang sesi penilai hanya boleh melihat daftar peserta dan menulis `assessments[judgeId]`/`totalScore` pada dokumen peserta; status, divisi, dan data identitas peserta tidak dapat diubah penilai.
+   - Sesi penilai tidak dapat dibaca pengguna lain dan tidak muncul di halaman pengumuman publik.
+   - Skor penilai dibatasi 0–10 per peserta per penilai (akumulasi `totalScore` dibatasi 0–1000).
+7. **Queue Admin (`queue_admin/account`, `queue_admin_sessions/{sessionUid}`) & Queue State (`queue_state/current`)**:
+   - Hanya ada satu dokumen akun `/queue_admin/account` yang dikelola admin lewat tab Admin Antrean; password disimpan sebagai `passwordHash` (PBKDF2-SHA256).
+   - Admin antrean login di `/antrean` lewat Firebase Anonymous Auth dan membuat `/queue_admin_sessions/{uid}`; rules memverifikasi `passwordHash` dan `username` terhadap dokumen `/queue_admin/account`.
+   - `/queue_state/current` boleh dibaca publik untuk ditampilkan di halaman `/antrean`, tetapi hanya dapat ditulis oleh pemegang sesi admin antrean atau admin, dengan validasi ukuran daftar dan field yang ketat.
+   - Halaman `/antrean` tidak memuat tautan ke console admin maupun portal penilai.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Expected: `PERMISSION_DENIED`)
 1. Unauthenticated `setDoc` on `/portal_settings/config` updating `linkPendaftaran` to a phishing URL.

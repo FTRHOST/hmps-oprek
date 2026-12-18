@@ -38,6 +38,29 @@ service cloud.firestore {
       );
     }
 
+    // Penilai masuk lewat akun Firebase anonim (tanpa Google) lalu membuat
+    // dokumen /judge_sessions/{uid}. Kredensial diverifikasi dengan
+    // membandingkan hash password PBKDF2 terhadap dokumen /judges/{judgeId}.
+    function hasJudgeSession() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/judge_sessions/$(request.auth.uid));
+    }
+
+    function myJudgeId() {
+      return get(/databases/$(database)/documents/judge_sessions/$(request.auth.uid)).data.judgeId;
+    }
+
+    // Admin antrean juga memakai Firebase Anonymous Auth + sesi di
+    // /queue_admin_sessions/{uid}; rules mencocokkan hash password ke
+    // dokumen tunggal /queue_admin/account.
+    function hasQueueAdminSession() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/queue_admin_sessions/$(request.auth.uid)) &&
+        exists(/databases/$(database)/documents/queue_admin/account) &&
+        get(/databases/$(database)/documents/queue_admin_sessions/$(request.auth.uid)).data.passwordHash ==
+          get(/databases/$(database)/documents/queue_admin/account).data.passwordHash;
+    }
+
     // 3. Entity Validation Blueprints
     function isValidPortalSetting(data) {
       return data.keys().hasAll(['judul', 'subJudul', 'waktuPengumuman', 'linkPendaftaran', 'createdAt', 'updatedAt'])
@@ -59,7 +82,13 @@ service cloud.firestore {
 
     function isValidCandidate(data) {
       return data.keys().hasAll(['kodeUnik', 'nim', 'nama', 'divisi', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['kodeUnik', 'nim', 'nama', 'divisi', 'status', 'catatan', 'foto', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'kodeUnik', 'nim', 'nama', 'divisi', 'status', 'catatan', 'foto',
+          'email', 'noHp', 'tempatTanggalLahir', 'angkatan', 'alamatDomisili', 'motivasi',
+          'divisiAlternatif', 'alasanDivisi', 'cv', 'suratKesanggupan', 'ktmKhs',
+          'portofolio', 'fotoFormal', 'buktiFollow', 'assessments', 'totalScore',
+          'createdAt', 'updatedAt'
+        ])
         && data.kodeUnik is string && data.kodeUnik.size() >= 3 && data.kodeUnik.size() <= 32 && data.kodeUnik.matches('^[a-zA-Z0-9_\\-]+$')
         && data.nim is string && data.nim.size() >= 3 && data.nim.size() <= 32 && data.nim.matches('^[a-zA-Z0-9_\\-]+$')
         && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
@@ -67,7 +96,79 @@ service cloud.firestore {
         && data.status is string && data.status in ['DITERIMA', 'CADANGAN', 'BELUM LOLOS']
         && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 600))
         && (!('foto' in data) || (data.foto is string && data.foto.size() <= 500))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('noHp' in data) || (data.noHp is string && data.noHp.size() <= 50))
+        && (!('tempatTanggalLahir' in data) || (data.tempatTanggalLahir is string && data.tempatTanggalLahir.size() <= 200))
+        && (!('angkatan' in data) || (data.angkatan is string && data.angkatan.size() <= 50))
+        && (!('alamatDomisili' in data) || (data.alamatDomisili is string && data.alamatDomisili.size() <= 500))
+        && (!('motivasi' in data) || (data.motivasi is string && data.motivasi.size() <= 2000))
+        && (!('divisiAlternatif' in data) || (data.divisiAlternatif is string && data.divisiAlternatif.size() <= 200))
+        && (!('alasanDivisi' in data) || (data.alasanDivisi is string && data.alasanDivisi.size() <= 2000))
+        && (!('cv' in data) || (data.cv is string && data.cv.size() <= 500))
+        && (!('suratKesanggupan' in data) || (data.suratKesanggupan is string && data.suratKesanggupan.size() <= 500))
+        && (!('ktmKhs' in data) || (data.ktmKhs is string && data.ktmKhs.size() <= 500))
+        && (!('portofolio' in data) || (data.portofolio is string && data.portofolio.size() <= 500))
+        && (!('fotoFormal' in data) || (data.fotoFormal is string && data.fotoFormal.size() <= 500))
+        && (!('buktiFollow' in data) || (data.buktiFollow is string && data.buktiFollow.size() <= 500))
+        && (!('assessments' in data) || (data.assessments is map && data.assessments.keys().size() <= 100))
+        && (!('totalScore' in data) || (data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 1000))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJudge(data) {
+      return data.keys().hasAll(['username', 'name', 'passwordHash'])
+        && data.keys().hasOnly(['username', 'name', 'passwordHash', 'createdAt', 'updatedAt'])
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 200
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidJudgeSession(data) {
+      return data.keys().hasAll(['judgeId', 'judgeHash', 'createdAt'])
+        && data.keys().hasOnly(['judgeId', 'judgeHash', 'createdAt'])
+        && data.judgeId is string && data.judgeId.size() >= 1 && data.judgeId.size() <= 128
+        && data.judgeId.matches('^judge_[a-z0-9_-]+$')
+        && data.judgeHash is string && data.judgeHash.size() >= 16 && data.judgeHash.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQueueAdmin(data) {
+      return data.keys().hasAll(['username', 'name', 'passwordHash'])
+        && data.keys().hasOnly(['username', 'name', 'passwordHash', 'createdAt', 'updatedAt'])
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 200
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidQueueAdminSession(data) {
+      return data.keys().hasAll(['username', 'passwordHash', 'createdAt'])
+        && data.keys().hasOnly(['username', 'passwordHash', 'createdAt'])
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 64
+        && data.passwordHash is string && data.passwordHash.size() >= 16 && data.passwordHash.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQueueEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['kodeUnik', 'nama', 'nim', 'divisi'])
+        && entry.keys().hasOnly(['kodeUnik', 'nama', 'nim', 'divisi'])
+        && entry.kodeUnik is string && entry.kodeUnik.size() >= 1 && entry.kodeUnik.size() <= 64
+        && entry.kodeUnik.matches('^[a-zA-Z0-9_\\-]+$')
+        && entry.nama is string && entry.nama.size() >= 1 && entry.nama.size() <= 120
+        && entry.nim is string && entry.nim.size() <= 32
+        && entry.divisi is string && entry.divisi.size() <= 60;
+    }
+
+    function isValidQueueState(data) {
+      return data.keys().hasAll(['current', 'queue', 'updatedAt'])
+        && data.keys().hasOnly(['current', 'queue', 'updatedAt'])
+        && (data.current == null || isValidQueueEntry(data.current))
+        && data.queue is list && data.queue.size() <= 300
         && data.updatedAt is timestamp;
     }
 
@@ -109,7 +210,7 @@ service cloud.firestore {
 
     match /candidates/{candidateId} {
       allow get: if isValidId(candidateId);
-      allow list: if isAdmin();
+      allow list: if isAdmin() || hasJudgeSession() || hasQueueAdminSession();
       allow create: if isVerifiedUser()
         && isValidId(candidateId)
         && isValidCandidate(incoming())
@@ -117,23 +218,122 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isAdmin();
-      allow update: if isVerifiedUser()
-        && isValidId(candidateId)
+      allow update: if isValidId(candidateId)
         && isValidCandidate(incoming())
         && incoming().kodeUnik == existing().kodeUnik
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'nim',
-          'nama',
-          'divisi',
-          'status',
-          'catatan',
-          'foto',
-          'updatedAt'
-        ])
-        && isAdmin();
+        && (
+          (
+            isVerifiedUser()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nim',
+              'nama',
+              'divisi',
+              'status',
+              'catatan',
+              'foto',
+              'email',
+              'noHp',
+              'tempatTanggalLahir',
+              'angkatan',
+              'alamatDomisili',
+              'motivasi',
+              'divisiAlternatif',
+              'alasanDivisi',
+              'cv',
+              'suratKesanggupan',
+              'ktmKhs',
+              'portofolio',
+              'fotoFormal',
+              'buktiFollow',
+              'assessments',
+              'totalScore',
+              'updatedAt'
+            ])
+            && isAdmin()
+          )
+          || (
+            hasJudgeSession()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'assessments',
+              'totalScore',
+              'updatedAt'
+            ])
+            && (
+              incoming().assessments.diff(existing().get('assessments', {})).affectedKeys().size() == 0
+              || (
+                incoming().assessments.diff(existing().get('assessments', {})).affectedKeys().size() == 1
+                && myJudgeId() in incoming().assessments.diff(existing().get('assessments', {})).affectedKeys()
+              )
+            )
+          )
+        );
       allow delete: if isAdmin() && isValidId(candidateId);
+    }
+
+    match /judges/{judgeId} {
+      allow get: if isValidId(judgeId) && (isAdmin() || (hasJudgeSession() && judgeId == myJudgeId()));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(judgeId)
+        && isValidJudge(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(judgeId)
+        && isValidJudge(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(judgeId);
+    }
+
+    match /judge_sessions/{sessionUid} {
+      allow get: if isSignedIn() && (request.auth.uid == sessionUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == sessionUid
+        && isValidId(sessionUid)
+        && isValidJudgeSession(incoming())
+        && get(/databases/$(database)/documents/judges/$(incoming().judgeId)).data.passwordHash == incoming().judgeHash;
+      allow delete: if (isSignedIn() && request.auth.uid == sessionUid) || isAdmin();
+    }
+
+    match /queue_admin/{docId} {
+      allow get: if docId == 'account' && (isAdmin() || hasQueueAdminSession());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && docId == 'account'
+        && isValidQueueAdmin(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && docId == 'account'
+        && isValidQueueAdmin(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && docId == 'account';
+    }
+
+    match /queue_admin_sessions/{sessionUid} {
+      allow get: if isSignedIn() && (request.auth.uid == sessionUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isSignedIn()
+        && request.auth.uid == sessionUid
+        && isValidId(sessionUid)
+        && isValidQueueAdminSession(incoming())
+        && exists(/databases/$(database)/documents/queue_admin/account)
+        && get(/databases/$(database)/documents/queue_admin/account).data.passwordHash == incoming().passwordHash
+        && get(/databases/$(database)/documents/queue_admin/account).data.username == incoming().username;
+      allow delete: if (isSignedIn() && request.auth.uid == sessionUid) || isAdmin();
+    }
+
+    match /queue_state/{stateId} {
+      allow get: if stateId == 'current';
+      allow list: if false;
+      allow create, update: if stateId == 'current'
+        && isValidQueueState(incoming())
+        && incoming().updatedAt == request.time
+        && (hasQueueAdminSession() || isAdmin());
+      allow delete: if isAdmin() && stateId == 'current';
     }
 
     match /admins/{adminId} {

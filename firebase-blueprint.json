@@ -111,6 +111,55 @@
           "description": "URL foto peserta.",
           "maxLength": 500
         },
+        "email": {
+          "type": "string",
+          "description": "Email pendaftar dari formulir.",
+          "maxLength": 200
+        },
+        "noHp": {
+          "type": "string",
+          "description": "Nomor HP pendaftar.",
+          "maxLength": 50
+        },
+        "tempatTanggalLahir": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "angkatan": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "alamatDomisili": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "motivasi": {
+          "type": "string",
+          "description": "Motivasi mengikuti HMPS TI.",
+          "maxLength": 2000
+        },
+        "divisiAlternatif": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "alasanDivisi": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "cv": { "type": "string", "maxLength": 500 },
+        "suratKesanggupan": { "type": "string", "maxLength": 500 },
+        "ktmKhs": { "type": "string", "maxLength": 500 },
+        "portofolio": { "type": "string", "maxLength": 500 },
+        "fotoFormal": { "type": "string", "maxLength": 500 },
+        "buktiFollow": { "type": "string", "maxLength": 500 },
+        "assessments": {
+          "type": "object",
+          "description": "Hasil penilaian per penilai (score, notes, updatedAt)."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Akumulasi skor dari seluruh penilai."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -164,6 +213,189 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Judge": {
+      "title": "Judge",
+      "description": "Akun penilai (judge) yang dibuat panitia melalui tab Kelola Penilai di /mimin. Password disimpan sebagai hash PBKDF2-SHA256, bukan plaintext.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "Hash PBKDF2-SHA256 dari username dan password penilai."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "passwordHash",
+        "name"
+      ]
+    },
+    "JudgeSession": {
+      "title": "JudgeSession",
+      "description": "Sesi login penilai di portal /penilai, terikat pada UID Firebase anonim. Dibuat hanya jika hash password cocok dengan dokumen /judges/{judgeId}.",
+      "type": "object",
+      "properties": {
+        "judgeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^judge_[a-z0-9_-]+$"
+        },
+        "judgeHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "judgeId",
+        "judgeHash",
+        "createdAt"
+      ]
+    },
+    "QueueAdmin": {
+      "title": "QueueAdmin",
+      "description": "Satu akun khusus admin antrean yang dibuat admin di /mimin untuk mengatur giliran screening di /antrean. Password disimpan sebagai hash PBKDF2-SHA256.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "Hash PBKDF2-SHA256 dari username dan password admin antrean."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "passwordHash",
+        "name"
+      ]
+    },
+    "QueueAdminSession": {
+      "title": "QueueAdminSession",
+      "description": "Sesi login admin antrean, terikat pada UID Firebase anonim. Dibuat hanya jika hash password cocok dengan dokumen /queue_admin/account.",
+      "type": "object",
+      "properties": {
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "username",
+        "passwordHash",
+        "createdAt"
+      ]
+    },
+    "QueueEntry": {
+      "title": "QueueEntry",
+      "description": "Satu peserta dalam antrean screening.",
+      "type": "object",
+      "properties": {
+        "kodeUnik": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nim": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "divisi": {
+          "type": "string",
+          "maxLength": 60
+        }
+      },
+      "required": [
+        "kodeUnik",
+        "nama",
+        "nim",
+        "divisi"
+      ]
+    },
+    "QueueState": {
+      "title": "QueueState",
+      "description": "Status publik halaman /antrean: peserta yang sedang screening dan daftar peserta yang menunggu giliran.",
+      "type": "object",
+      "properties": {
+        "current": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/entities/QueueEntry" }
+          ]
+        },
+        "queue": {
+          "type": "array",
+          "maxItems": 300,
+          "items": { "$ref": "#/entities/QueueEntry" }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "current",
+        "queue",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -184,6 +416,36 @@
         "$ref": "#/entities/AdminUser"
       },
       "description": "Daftar admin terotorisasi."
+    },
+    "/judges/{judgeId}": {
+      "schema": {
+        "$ref": "#/entities/Judge"
+      },
+      "description": "Akun penilai yang dikelola admin lewat tab Kelola Penilai; tidak dapat dibaca publik."
+    },
+    "/judge_sessions/{sessionUid}": {
+      "schema": {
+        "$ref": "#/entities/JudgeSession"
+      },
+      "description": "Sesi login penilai di portal /penilai, terikat pada UID Firebase anonim."
+    },
+    "/queue_admin/account": {
+      "schema": {
+        "$ref": "#/entities/QueueAdmin"
+      },
+      "description": "Akun tunggal admin antrean yang dikelola admin di tab Admin Antrean (/mimin?tab=antrean)."
+    },
+    "/queue_admin_sessions/{sessionUid}": {
+      "schema": {
+        "$ref": "#/entities/QueueAdminSession"
+      },
+      "description": "Sesi login admin antrean di halaman /antrean, terikat pada UID Firebase anonim."
+    },
+    "/queue_state/current": {
+      "schema": {
+        "$ref": "#/entities/QueueState"
+      },
+      "description": "Status giliran screening yang dibaca publik di /antrean dan hanya boleh diubah admin antrean atau admin."
     }
   }
 }

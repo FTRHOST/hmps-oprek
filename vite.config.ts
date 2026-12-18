@@ -13,9 +13,13 @@ function miminRoutePlugin(): Plugin {
   ) => {
     const rawUrl = req.url || '';
     const pathname = rawUrl.split('?')[0];
+    const query = rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '';
     if (pathname === '/mimin' || pathname === '/mimin/') {
-      const query = rawUrl.includes('?') ? rawUrl.slice(rawUrl.indexOf('?')) : '';
       req.url = `/mimin/index.html${query}`;
+    } else if (pathname === '/penilai' || pathname === '/penilai/') {
+      req.url = `/penilai/index.html${query}`;
+    } else if (pathname === '/antrean' || pathname === '/antrean/') {
+      req.url = `/antrean/index.html${query}`;
     }
     next();
   };
@@ -61,6 +65,8 @@ export default defineConfig(() => {
         input: {
           main: path.resolve(__dirname, 'index.html'),
           mimin: path.resolve(__dirname, 'mimin/index.html'),
+          penilai: path.resolve(__dirname, 'penilai/index.html'),
+          antrean: path.resolve(__dirname, 'antrean/index.html'),
         },
       },
     },

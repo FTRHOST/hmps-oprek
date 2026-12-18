@@ -3,6 +3,7 @@ import {
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  signInAnonymously,
   signInWithPopup,
   signOut,
   type Unsubscribe as AuthUnsubscribe,
@@ -11,6 +12,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocFromServer,
@@ -28,6 +30,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { handleFirestoreError, OperationType } from './firestoreErrors';
+import { hashJudgePassword, judgeDocId, normalizeJudgeUsername } from './judgeAuth';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
@@ -644,7 +647,18 @@ export async function saveCandidatesBatch(inputs: CandidateInput[]): Promise<num
 export interface JudgeRecord {
   id: string;
   username: string;
-  password?: string;
+  name: string;
+  hasPassword: boolean;
+}
+
+export interface JudgeSession {
+  judgeId: string;
+  judgeHash: string;
+}
+
+export interface JudgeProfile {
+  id: string;
+  username: string;
   name: string;
 }
 
@@ -658,8 +672,8 @@ export async function listJudges(maxResults = 50): Promise<JudgeRecord[]> {
       return {
         id: d.id,
         username: typeof data.username === 'string' ? data.username : '',
-        password: typeof data.password === 'string' ? data.password : '',
         name: typeof data.name === 'string' ? data.name : '',
+        hasPassword: typeof data.passwordHash === 'string' && data.passwordHash.length > 0,
       };
     });
   } catch (error) {
@@ -668,24 +682,40 @@ export async function listJudges(maxResults = 50): Promise<JudgeRecord[]> {
 }
 
 export async function saveJudge(username: string, password: string, name: string): Promise<string> {
-  const cleanUser = username.trim().toLowerCase();
-  const cleanPass = password.trim();
+  const cleanUser = normalizeJudgeUsername(username);
   const cleanName = name.trim();
-  if (!cleanUser || !cleanPass || !cleanName) {
+  if (!cleanUser || !password.trim() || !cleanName) {
     throw new Error('Username, password, dan nama penilai wajib diisi.');
   }
-  const id = `judge_${cleanUser.replace(/[^a-z0-9_-]/g, '_')}`;
+  if (password.trim().length < 8) {
+    throw new Error('Password penilai minimal 8 karakter.');
+  }
+
+  const passwordHash = await hashJudgePassword(cleanUser, password);
+  const id = judgeDocId(cleanUser);
   const ref = doc(db, 'judges', id);
+
   try {
-    await setDoc(ref, {
-      username: cleanUser,
-      password: cleanPass,
-      name: cleanName,
-      createdAt: serverTimestamp(),
-    });
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        username: cleanUser,
+        passwordHash,
+        password: deleteField(),
+        name: cleanName,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        username: cleanUser,
+        passwordHash,
+        name: cleanName,
+        createdAt: serverTimestamp(),
+      });
+    }
     return id;
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, `judges/${id}`);
+    handleFirestoreError(error, OperationType.WRITE, `judges/${id}`);
   }
 }
 
@@ -699,18 +729,77 @@ export async function removeJudge(id: string): Promise<void> {
   }
 }
 
-export async function verifyJudgeLogin(username: string, password: string): Promise<JudgeRecord | null> {
-  const cleanUser = username.trim().toLowerCase();
-  const cleanPass = password.trim();
-  if (!cleanUser || !cleanPass) return null;
+export async function signInJudgeAnonymously(): Promise<User> {
+  if (auth.currentUser) {
+    if (auth.currentUser.isAnonymous) return auth.currentUser;
+    throw new Error(
+      'Sesi Google admin sedang aktif di browser ini. Keluar dari console admin terlebih dahulu atau gunakan jendela privat untuk login sebagai penilai.'
+    );
+  }
+  const result = await signInAnonymously(auth);
+  return result.user;
+}
+
+export async function createJudgeSession(username: string, password: string): Promise<JudgeSession> {
+  const user = await signInJudgeAnonymously();
+  const judgeId = judgeDocId(username);
+  const judgeHash = await hashJudgePassword(username, password);
 
   try {
-    const judges = await listJudges(100);
-    const found = judges.find((j) => j.username === cleanUser && j.password === cleanPass);
-    return found || null;
+    await setDoc(doc(db, 'judge_sessions', user.uid), {
+      judgeId,
+      judgeHash,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `judge_sessions/${user.uid}`);
+  }
+
+  return { judgeId, judgeHash };
+}
+
+export async function getActiveJudgeSession(): Promise<JudgeSession | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    const snap = await getDoc(doc(db, 'judge_sessions', user.uid));
+    if (!snap.exists()) return null;
+    const data = snap.data() || {};
+    if (typeof data.judgeId !== 'string' || !data.judgeId) return null;
+    return {
+      judgeId: data.judgeId,
+      judgeHash: typeof data.judgeHash === 'string' ? data.judgeHash : '',
+    };
   } catch {
     return null;
   }
+}
+
+export async function getJudgeProfile(judgeId: string): Promise<JudgeProfile | null> {
+  try {
+    const snap = await getDoc(doc(db, 'judges', judgeId));
+    if (!snap.exists()) return null;
+    const data = snap.data() || {};
+    return {
+      id: snap.id,
+      username: typeof data.username === 'string' ? data.username : '',
+      name: typeof data.name === 'string' ? data.name : '',
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `judges/${judgeId}`);
+  }
+}
+
+export async function signOutJudge(): Promise<void> {
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      await deleteDoc(doc(db, 'judge_sessions', user.uid));
+    } catch {
+      // Sesi lokal tetap dihapus walaupun dokumen sudah tidak ada.
+    }
+  }
+  await signOut(auth);
 }
 
 export async function saveCandidateAssessment(
@@ -750,6 +839,238 @@ export async function saveCandidateAssessment(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `candidates/${cleanCode}`);
+  }
+}
+
+/* ==========================================================================
+   QUEUE ADMIN (single account for /antrean) & LIVE QUEUE STATE
+   ========================================================================== */
+
+export interface QueueAdminRecord {
+  exists: boolean;
+  username: string;
+  name: string;
+  hasPassword: boolean;
+}
+
+export interface QueueAdminProfile {
+  username: string;
+  name: string;
+}
+
+export interface QueueEntry {
+  kodeUnik: string;
+  nama: string;
+  nim: string;
+  divisi: string;
+}
+
+export interface QueueStateData {
+  current: QueueEntry | null;
+  queue: QueueEntry[];
+}
+
+function parseQueueEntry(raw: unknown): QueueEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const kodeUnik = typeof data.kodeUnik === 'string' ? data.kodeUnik : '';
+  const nama = typeof data.nama === 'string' ? data.nama : '';
+  if (!kodeUnik || !nama) return null;
+  return {
+    kodeUnik,
+    nama,
+    nim: typeof data.nim === 'string' ? data.nim : '',
+    divisi: typeof data.divisi === 'string' ? data.divisi : '',
+  };
+}
+
+export async function getQueueAdminAccount(): Promise<QueueAdminRecord> {
+  try {
+    const snap = await getDoc(doc(db, 'queue_admin', 'account'));
+    if (!snap.exists()) {
+      return { exists: false, username: '', name: '', hasPassword: false };
+    }
+    const data = snap.data() || {};
+    return {
+      exists: true,
+      username: typeof data.username === 'string' ? data.username : '',
+      name: typeof data.name === 'string' ? data.name : '',
+      hasPassword: typeof data.passwordHash === 'string' && data.passwordHash.length > 0,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'queue_admin/account');
+  }
+}
+
+export async function saveQueueAdminAccount(
+  username: string,
+  password: string,
+  name: string
+): Promise<void> {
+  const cleanUser = normalizeJudgeUsername(username);
+  const cleanName = name.trim();
+  if (!cleanUser || !cleanName || !password.trim()) {
+    throw new Error('Nama, username, dan password admin antrean wajib diisi.');
+  }
+  if (!VALID_ID_REGEX.test(cleanUser)) {
+    throw new Error('Username hanya boleh berisi huruf, angka, "-" atau "_" (tanpa spasi).');
+  }
+  if (password.trim().length < 8) {
+    throw new Error('Password admin antrean minimal 8 karakter.');
+  }
+
+  const passwordHash = await hashJudgePassword(cleanUser, password);
+  const ref = doc(db, 'queue_admin', 'account');
+  try {
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        username: cleanUser,
+        passwordHash,
+        name: cleanName,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        username: cleanUser,
+        passwordHash,
+        name: cleanName,
+        createdAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'queue_admin/account');
+  }
+}
+
+export async function removeQueueAdminAccount(): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'queue_admin', 'account'));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, 'queue_admin/account');
+  }
+}
+
+export async function signInQueueAdminAnonymously(): Promise<User> {
+  if (auth.currentUser) {
+    if (auth.currentUser.isAnonymous) return auth.currentUser;
+    throw new Error(
+      'Sesi Google admin sedang aktif di browser ini. Keluar dari console admin terlebih dahulu atau gunakan jendela privat untuk login sebagai admin antrean.'
+    );
+  }
+  const result = await signInAnonymously(auth);
+  return result.user;
+}
+
+export async function createQueueAdminSession(username: string, password: string): Promise<void> {
+  const user = await signInQueueAdminAnonymously();
+  const cleanUser = normalizeJudgeUsername(username);
+  const passwordHash = await hashJudgePassword(cleanUser, password);
+  try {
+    await setDoc(doc(db, 'queue_admin_sessions', user.uid), {
+      username: cleanUser,
+      passwordHash,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `queue_admin_sessions/${user.uid}`);
+  }
+}
+
+export async function getActiveQueueAdminSession(): Promise<{ username: string } | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  try {
+    const snap = await getDoc(doc(db, 'queue_admin_sessions', user.uid));
+    if (!snap.exists()) return null;
+    const data = snap.data() || {};
+    if (typeof data.username !== 'string' || !data.username) return null;
+    return { username: data.username };
+  } catch {
+    return null;
+  }
+}
+
+export async function getQueueAdminProfile(): Promise<QueueAdminProfile | null> {
+  try {
+    const snap = await getDoc(doc(db, 'queue_admin', 'account'));
+    if (!snap.exists()) return null;
+    const data = snap.data() || {};
+    return {
+      username: typeof data.username === 'string' ? data.username : '',
+      name: typeof data.name === 'string' ? data.name : '',
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'queue_admin/account');
+  }
+}
+
+export async function signOutQueueAdmin(): Promise<void> {
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      await deleteDoc(doc(db, 'queue_admin_sessions', user.uid));
+    } catch {
+      // Sesi lokal tetap dihapus walaupun dokumen sudah tidak ada.
+    }
+  }
+  await signOut(auth);
+}
+
+export function subscribeQueueState(
+  onChange: (state: QueueStateData) => void,
+  onError?: (message: string) => void
+): Unsubscribe {
+  const ref = doc(db, 'queue_state', 'current');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange({ current: null, queue: [] });
+        return;
+      }
+      const data = snap.data() || {};
+      const current = parseQueueEntry(data.current);
+      const rawQueue = Array.isArray(data.queue) ? data.queue : [];
+      const queue = rawQueue
+        .map(parseQueueEntry)
+        .filter((item): item is QueueEntry => item !== null);
+      onChange({ current, queue });
+    },
+    (error) => {
+      if (onError) onError(extractQueueErrorMessage(error));
+    }
+  );
+}
+
+function extractQueueErrorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed?.error) return parsed.error;
+  } catch {
+    // plain message
+  }
+  return raw || 'Gagal memuat data antrean.';
+}
+
+export async function saveQueueState(
+  current: QueueEntry | null,
+  queue: QueueEntry[]
+): Promise<void> {
+  const cleanCurrent = current ? parseQueueEntry(current) : null;
+  const cleanQueue = queue
+    .map(parseQueueEntry)
+    .filter((entry): entry is QueueEntry => entry !== null)
+    .slice(0, 300);
+  try {
+    await setDoc(doc(db, 'queue_state', 'current'), {
+      current: cleanCurrent,
+      queue: cleanQueue,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'queue_state/current');
   }
 }
 

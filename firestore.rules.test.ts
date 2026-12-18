@@ -104,5 +104,77 @@ export const DIRTY_DOZEN_CASES = [
     auth: { uid: 'admin', token: { email: 'fathironmy4@gmail.com', email_verified: true } },
     payload: { kodeUnik: 'TI26-999', nim: '2026999', nama: 'Test', divisi: 'InvalidDiv', status: 'HACKED' },
     expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 13,
+    target: '/judges',
+    op: 'list',
+    auth: null,
+    payload: null,
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 14,
+    target: '/judges/judge_tester',
+    op: 'create',
+    auth: { uid: 'user1', token: { email: 'user1@example.com', email_verified: true } },
+    payload: { username: 'tester', passwordHash: 'a'.repeat(64), name: 'Tester' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 15,
+    target: '/judge_sessions/anon1',
+    op: 'create',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { judgeId: 'judge_tester', judgeHash: 'wrong-hash-value-0000', createdAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 16,
+    target: '/judge_sessions/anon1',
+    op: 'list',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: null,
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 17,
+    target: '/queue_admin/account',
+    op: 'create',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { username: 'antrean', passwordHash: 'a'.repeat(64), name: 'Admin Antrean' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 18,
+    target: '/queue_admin_sessions/anon1',
+    op: 'create',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { username: 'antrean', passwordHash: 'wrong-hash-value-0000', createdAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 19,
+    target: '/queue_state/current',
+    op: 'update',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { current: null, queue: [], updatedAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 20,
+    target: '/queue_admin/account',
+    op: 'get',
+    auth: null,
+    payload: null,
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 21,
+    target: '/queue_admin_sessions/other-uid',
+    op: 'get',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: null,
+    expected: 'PERMISSION_DENIED'
   }
 ];

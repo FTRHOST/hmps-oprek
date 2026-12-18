@@ -7,6 +7,7 @@ import {
   Copy,
   Database,
   ExternalLink,
+  ListOrdered,
   LogOut,
   Pencil,
   Plus,
@@ -15,6 +16,7 @@ import {
   Settings,
   ShieldCheck,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -26,6 +28,7 @@ import {
   DIVISIONS,
   generateRandomCode,
   getPortalSettingsOnce,
+  getQueueAdminAccount,
   listAdmins,
   listAllCandidates,
   listJudges,
@@ -34,27 +37,36 @@ import {
   removeCandidate,
   removeCandidatesBatch,
   removeJudge,
+  removeQueueAdminAccount,
   saveCandidate,
   saveCandidatesBatch,
-  saveCandidateAssessment,
   saveJudge,
   savePortalSettings,
+  saveQueueAdminAccount,
   seedSampleCandidates,
   signInWithGooglePopup,
   signOutAdmin,
   subscribeAuthState,
   VALID_ID_REGEX,
   VALID_URL_REGEX,
-  verifyJudgeLogin,
   type AdminUserRecord,
   type CandidateData,
   type CandidateInput,
   type CandidateStatus,
   type DivisionName,
   type JudgeRecord,
+  type QueueAdminRecord,
 } from './firebase';
 
-type AdminTab = 'config' | 'candidates' | 'judges' | 'admins';
+type AdminTab = 'config' | 'candidates' | 'judges' | 'antrean' | 'admins';
+
+function initialAdminTab(): AdminTab {
+  if (typeof window === 'undefined') return 'config';
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab === 'judges' || tab === 'candidates' || tab === 'antrean' || tab === 'admins') return tab;
+  return 'config';
+}
 
 const DEFAULT_CONFIG = {
   judul: 'Open Recruitment',
@@ -215,7 +227,7 @@ export default function MiminApp() {
   const [signingIn, setSigningIn] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('config');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialAdminTab);
 
   // Portal Config State
   const [configLoading, setConfigLoading] = useState(false);
@@ -361,34 +373,42 @@ export default function MiminApp() {
     setCandidatesNotice(null);
 
     try {
-      const text = await file.text();
+      const text = (await file.text()).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
       const rawRows = parseCSVRows(text);
       if (rawRows.length < 2) {
         throw new Error('File CSV kosong atau format header tidak valid.');
       }
 
-      const headers = rawRows[0].map((h) => h.trim());
+      const headers = rawRows[0].map((h) => h.trim().toLowerCase());
       const dataRows = rawRows.slice(1);
 
-      const idxNama = headers.findIndex((h) => h.toLowerCase().includes('nama'));
-      const idxEmail = headers.findIndex((h) => h.toLowerCase().includes('email'));
-      const idxNim = headers.findIndex((h) => h.toLowerCase().includes('nim'));
-      const idxHp = headers.findIndex((h) => h.toLowerCase().includes('hp') || h.toLowerCase().includes('telp'));
-      const idxDivisi = headers.findIndex((h) => h.toLowerCase().includes('divisi') && h.toLowerCase().includes('utama'));
-      const fallbackDivisi = headers.findIndex((h) => h.toLowerCase().includes('divisi'));
+      const idxNama = headers.findIndex((h) => h.includes('nama'));
+      const idxEmail = headers.findIndex((h) => h.includes('email'));
+      const idxNim = headers.findIndex((h) => h.includes('nim'));
+      const idxHp = headers.findIndex((h) => h.includes('hp') || h.includes('telp'));
+      const idxDivisi = headers.findIndex((h) => h.includes('divisi') && h.includes('utama'));
+      const fallbackDivisi = headers.findIndex((h) => h.includes('divisi'));
+
+      const pick = (row: string[], index: number, fallbackIndex: number): string =>
+        (index >= 0 ? row[index] : row[fallbackIndex]) || '';
 
       const inputs: CandidateInput[] = [];
       for (let i = 0; i < dataRows.length; i++) {
         const row = dataRows[i];
-        const nama = row[0] || '';
-        const email = row[1] || '';
-        const nim = row[2] || `2027${String(i + 1).padStart(3, '0')}`;
-        const noHp = row[3] || '';
+        const nama = pick(row, idxNama, 0);
+        const email = pick(row, idxEmail, 1);
+        const nim = pick(row, idxNim, 2) || `2027${String(i + 1).padStart(3, '0')}`;
+        const noHp = pick(row, idxHp, 3);
         const tempatTanggalLahir = row[4] || '';
         const angkatan = row[5] || '';
         const alamatDomisili = row[6] || '';
         const motivasi = row[7] || '';
-        const rawDiv = row[8] || 'Humas';
+        const rawDiv =
+          (idxDivisi >= 0
+            ? row[idxDivisi]
+            : fallbackDivisi >= 0
+            ? row[fallbackDivisi]
+            : row[8]) || 'Humas';
         const divisiAlternatif = row[9] || '';
         const alasanDivisi = row[10] || '';
         const cv = row[11] || '';
@@ -466,6 +486,28 @@ export default function MiminApp() {
   const [adminSaving, setAdminSaving] = useState(false);
   const [adminNotice, setAdminNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmDeleteAdminUid, setConfirmDeleteAdminUid] = useState<string | null>(null);
+
+  // Judges Registry State
+  const [judgesLoading, setJudgesLoading] = useState(false);
+  const [judges, setJudges] = useState<JudgeRecord[]>([]);
+  const [newJudgeName, setNewJudgeName] = useState('');
+  const [newJudgeUsername, setNewJudgeUsername] = useState('');
+  const [newJudgePassword, setNewJudgePassword] = useState('');
+  const [judgeSaving, setJudgeSaving] = useState(false);
+  const [judgeNotice, setJudgeNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmDeleteJudgeId, setConfirmDeleteJudgeId] = useState<string | null>(null);
+
+  // Queue Admin State (single account for /antrean)
+  const [queueAdminLoading, setQueueAdminLoading] = useState(false);
+  const [queueAdminAccount, setQueueAdminAccount] = useState<QueueAdminRecord | null>(null);
+  const [queueAdminName, setQueueAdminName] = useState('');
+  const [queueAdminUsername, setQueueAdminUsername] = useState('');
+  const [queueAdminPassword, setQueueAdminPassword] = useState('');
+  const [queueAdminSaving, setQueueAdminSaving] = useState(false);
+  const [queueAdminNotice, setQueueAdminNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
+  const [confirmDeleteQueueAdmin, setConfirmDeleteQueueAdmin] = useState(false);
 
   // Auth Listener
   useEffect(() => {
@@ -547,6 +589,36 @@ export default function MiminApp() {
     }
   }, [isPrimaryAdmin]);
 
+  const loadJudgesRegistry = useCallback(async () => {
+    setJudgesLoading(true);
+    setJudgeNotice(null);
+    try {
+      const list = await listJudges(100);
+      setJudges(list);
+    } catch (err) {
+      setJudgeNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setJudgesLoading(false);
+    }
+  }, []);
+
+  const loadQueueAdminAccount = useCallback(async () => {
+    setQueueAdminLoading(true);
+    setQueueAdminNotice(null);
+    try {
+      const record = await getQueueAdminAccount();
+      setQueueAdminAccount(record);
+      if (record.exists) {
+        setQueueAdminName((prev) => prev || record.name);
+        setQueueAdminUsername((prev) => prev || record.username);
+      }
+    } catch (err) {
+      setQueueAdminNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setQueueAdminLoading(false);
+    }
+  }, []);
+
   // Initial Data Fetch once verified as admin
   useEffect(() => {
     if (!authReady || !isAdmin) return;
@@ -559,6 +631,30 @@ export default function MiminApp() {
       void loadAdminsRegistry();
     }
   }, [authReady, isPrimaryAdmin, activeTab, loadAdminsRegistry]);
+
+  useEffect(() => {
+    if (authReady && isAdmin && activeTab === 'judges') {
+      void loadJudgesRegistry();
+    }
+  }, [authReady, isAdmin, activeTab, loadJudgesRegistry]);
+
+  useEffect(() => {
+    if (authReady && isAdmin && activeTab === 'antrean') {
+      void loadQueueAdminAccount();
+    }
+  }, [authReady, isAdmin, activeTab, loadQueueAdminAccount]);
+
+  function selectTab(tab: AdminTab) {
+    setActiveTab(tab);
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (tab === 'config') {
+      url.searchParams.delete('tab');
+    } else {
+      url.searchParams.set('tab', tab);
+    }
+    window.history.replaceState(null, '', `${url.pathname}${url.search}`);
+  }
 
   async function handleGoogleLogin() {
     setSigningIn(true);
@@ -820,6 +916,126 @@ export default function MiminApp() {
     }
   }
 
+  // Judges Registry Actions
+  async function handleAddJudge(e: FormEvent) {
+    e.preventDefault();
+    setJudgeNotice(null);
+
+    const name = newJudgeName.trim();
+    const username = newJudgeUsername.trim().toLowerCase();
+    const password = newJudgePassword.trim();
+
+    if (!name || !username || !password) {
+      setJudgeNotice({ type: 'err', text: 'Nama penilai, username, dan password wajib diisi.' });
+      return;
+    }
+    if (!VALID_ID_REGEX.test(username)) {
+      setJudgeNotice({
+        type: 'err',
+        text: 'Username hanya boleh berisi huruf, angka, "-" atau "_" (tanpa spasi).',
+      });
+      return;
+    }
+    if (password.length < 8) {
+      setJudgeNotice({ type: 'err', text: 'Password penilai minimal 8 karakter.' });
+      return;
+    }
+
+    const existed = judges.some((j) => j.username === username);
+    setJudgeSaving(true);
+    try {
+      await saveJudge(username, password, name);
+      setNewJudgeName('');
+      setNewJudgeUsername('');
+      setNewJudgePassword('');
+      setJudgeNotice({
+        type: 'ok',
+        text: existed
+          ? `Akun penilai "${name}" (${username}) berhasil diperbarui.`
+          : `Akun penilai "${name}" (${username}) berhasil dibuat.`,
+      });
+      await loadJudgesRegistry();
+    } catch (err) {
+      setJudgeNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setJudgeSaving(false);
+    }
+  }
+
+  async function handleRemoveJudge(id: string) {
+    setJudgeNotice(null);
+    try {
+      await removeJudge(id);
+      setConfirmDeleteJudgeId(null);
+      setJudges((prev) => prev.filter((j) => j.id !== id));
+      setJudgeNotice({ type: 'ok', text: 'Akun penilai berhasil dihapus.' });
+    } catch (err) {
+      setJudgeNotice({ type: 'err', text: extractReadableError(err) });
+    }
+  }
+
+  // Queue Admin Actions
+  async function handleSaveQueueAdmin(e: FormEvent) {
+    e.preventDefault();
+    setQueueAdminNotice(null);
+
+    const name = queueAdminName.trim();
+    const username = queueAdminUsername.trim().toLowerCase();
+    const password = queueAdminPassword.trim();
+
+    if (!name || !username || !password) {
+      setQueueAdminNotice({
+        type: 'err',
+        text: 'Nama, username, dan password admin antrean wajib diisi.',
+      });
+      return;
+    }
+    if (!VALID_ID_REGEX.test(username)) {
+      setQueueAdminNotice({
+        type: 'err',
+        text: 'Username hanya boleh berisi huruf, angka, "-" atau "_" (tanpa spasi).',
+      });
+      return;
+    }
+    if (password.length < 8) {
+      setQueueAdminNotice({ type: 'err', text: 'Password admin antrean minimal 8 karakter.' });
+      return;
+    }
+
+    const existed = Boolean(queueAdminAccount?.exists);
+    setQueueAdminSaving(true);
+    try {
+      await saveQueueAdminAccount(username, password, name);
+      setQueueAdminPassword('');
+      setQueueAdminNotice({
+        type: 'ok',
+        text: existed
+          ? `Akun admin antrean "${name}" (${username}) berhasil diperbarui.`
+          : `Akun admin antrean "${name}" (${username}) berhasil dibuat.`,
+      });
+      await loadQueueAdminAccount();
+    } catch (err) {
+      setQueueAdminNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setQueueAdminSaving(false);
+    }
+  }
+
+  async function handleRemoveQueueAdmin() {
+    setQueueAdminNotice(null);
+    try {
+      await removeQueueAdminAccount();
+      setConfirmDeleteQueueAdmin(false);
+      setQueueAdminAccount({ exists: false, username: '', name: '', hasPassword: false });
+      setQueueAdminName('');
+      setQueueAdminUsername('');
+      setQueueAdminPassword('');
+      setQueueAdminNotice({ type: 'ok', text: 'Akun admin antrean berhasil dihapus.' });
+    } catch (err) {
+      setQueueAdminNotice({ type: 'err', text: extractReadableError(err) });
+    }
+  }
+
   // Derived data
   const isAnnouncementOpenPreview = useMemo(() => {
     const t = new Date(waktuLocal).getTime();
@@ -994,6 +1210,10 @@ export default function MiminApp() {
       ? 'Konfigurasi Portal'
       : activeTab === 'candidates'
       ? 'Peserta & Kode Unik'
+      : activeTab === 'judges'
+      ? 'Kelola Penilai'
+      : activeTab === 'antrean'
+      ? 'Admin Antrean'
       : 'Akses Admin';
 
   return (
@@ -1017,7 +1237,7 @@ export default function MiminApp() {
           <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto" aria-label="Menu Admin">
             <button
               type="button"
-              onClick={() => setActiveTab('config')}
+              onClick={() => selectTab('config')}
               className={`px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'config'
                   ? 'bg-[#100c20] text-white'
@@ -1030,7 +1250,7 @@ export default function MiminApp() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('candidates')}
+              onClick={() => selectTab('candidates')}
               className={`px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'candidates'
                   ? 'bg-[#100c20] text-white'
@@ -1043,7 +1263,33 @@ export default function MiminApp() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('admins')}
+              onClick={() => selectTab('judges')}
+              className={`px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'judges'
+                  ? 'bg-[#100c20] text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#100c20]'
+              }`}
+            >
+              <UserCheck className="w-4 h-4 shrink-0" />
+              <span>Kelola Penilai</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectTab('antrean')}
+              className={`px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'antrean'
+                  ? 'bg-[#100c20] text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#100c20]'
+              }`}
+            >
+              <ListOrdered className="w-4 h-4 shrink-0" />
+              <span>Admin Antrean</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => selectTab('admins')}
               className={`px-3.5 py-2.5 rounded-lg text-sm font-medium flex items-center gap-2.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'admins'
                   ? 'bg-[#100c20] text-white'
@@ -1573,6 +1819,7 @@ export default function MiminApp() {
                           <th className="py-2.5 px-4">Nama Peserta</th>
                           <th className="py-2.5 px-4">Divisi</th>
                           <th className="py-2.5 px-4">Status</th>
+                          <th className="py-2.5 px-4">Skor Penilai</th>
                           <th className="py-2.5 px-4 text-right">Aksi</th>
                         </tr>
                       </thead>
@@ -1603,6 +1850,19 @@ export default function MiminApp() {
                               <span className={statusTextClass(c.status)}>
                                 {statusDisplayLabel(c.status)}
                               </span>
+                            </td>
+                            <td className="py-2.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums text-slate-600">
+                              {(() => {
+                                const assessments = c.assessments || {};
+                                const count = Object.keys(assessments).length;
+                                if (count === 0) return <span className="text-slate-400">Belum dinilai</span>;
+                                const total = Object.values(assessments).reduce(
+                                  (sum, a) => sum + Number(a?.score || 0),
+                                  0
+                                );
+                                const avg = Math.round((total / count) * 10) / 10;
+                                return `${avg}/10 (${count} penilai)`;
+                              })()}
                             </td>
                             <td className="py-2.5 px-4 text-right whitespace-nowrap">
                               {confirmDeleteCode === c.kodeUnik ? (
@@ -1655,7 +1915,331 @@ export default function MiminApp() {
           )}
 
           {/* ==============================================================
-              TAB 3: AKSES ADMIN (admins)
+              TAB 3: KELOLA PENILAI (judges)
+              ============================================================== */}
+          {activeTab === 'judges' && (
+            <section aria-label="Kelola Penilai" className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-[#100c20]">
+                    Kelola Penilai
+                  </h1>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Buat dan kelola akun penilai yang dipakai di portal{' '}
+                    <span className="font-mono text-xs">/penilai</span>. Akun penilai tidak
+                    ditampilkan di halaman pengumuman publik.
+                  </p>
+                </div>
+                <a
+                  href="/penilai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <span>Buka Portal Penilai</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-sky-200 bg-sky-50 text-xs text-sky-900 leading-relaxed">
+                Cara kerja penilaian: penilai membuka <span className="font-mono">/penilai</span>, masuk
+                dengan <strong>username &amp; password</strong> yang Anda buat di sini, lalu memberi skor
+                0–10 beserta catatan pada tiap peserta. Password disimpan sebagai hash, bukan plaintext.
+                Pastikan provider <strong>Anonymous</strong> aktif di Firebase Console → Authentication →
+                Sign-in method, dan aturan Firestore terbaru sudah dideploy.
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#100c20]">Tambah / Perbarui Penilai</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Jika username sudah terdaftar, data penilai tersebut akan diperbarui (termasuk password).
+                  </p>
+                </div>
+
+                {judgeNotice && (
+                  <div
+                    role="status"
+                    className={`p-3 rounded-lg border text-xs ${
+                      judgeNotice.type === 'ok'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {judgeNotice.text}
+                  </div>
+                )}
+
+                <form onSubmit={handleAddJudge} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={newJudgeName}
+                    onChange={(e) => setNewJudgeName(e.target.value)}
+                    placeholder="Nama lengkap penilai"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newJudgeUsername}
+                    onChange={(e) => setNewJudgeUsername(e.target.value)}
+                    placeholder="username"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-mono text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newJudgePassword}
+                    onChange={(e) => setNewJudgePassword(e.target.value)}
+                    placeholder="password (min. 8 karakter)"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-mono text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={judgeSaving}
+                    className="px-4 py-2 rounded-lg bg-[#100c20] text-white text-sm font-medium hover:bg-[#1f183d] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {judgeSaving ? 'Menyimpan...' : 'Simpan Penilai'}
+                  </button>
+                </form>
+
+                <div className="pt-4 border-t border-slate-200">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-xs font-semibold text-slate-500">Penilai Terdaftar</h3>
+                    <button
+                      type="button"
+                      onClick={() => void loadJudgesRegistry()}
+                      disabled={judgesLoading}
+                      className="px-2.5 py-1 rounded-md border border-slate-200 text-xs text-slate-700 hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${judgesLoading ? 'animate-spin' : ''}`} />
+                      <span>Muat Ulang</span>
+                    </button>
+                  </div>
+
+                  {judgesLoading ? (
+                    <div className="h-12 bg-slate-100 rounded animate-pulse" />
+                  ) : judges.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Belum ada penilai terdaftar. Tambahkan akun penilai pertama di atas.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                      {judges.map((j) => (
+                        <div
+                          key={j.id}
+                          className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#100c20]">{j.name || j.username}</p>
+                            <p className="font-mono text-xs text-slate-500 truncate">
+                              @{j.username} · {j.id}
+                            </p>
+                            {!j.hasPassword && (
+                              <p className="text-[11px] text-amber-700 mt-0.5">
+                                Password belum diatur — simpan ulang akun ini agar bisa login.
+                              </p>
+                            )}
+                          </div>
+                          {confirmDeleteJudgeId === j.id ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleRemoveJudge(j.id)}
+                                className="px-2.5 py-1 rounded bg-rose-600 text-white text-xs font-medium cursor-pointer"
+                              >
+                                Ya, Hapus
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteJudgeId(null)}
+                                className="px-2.5 py-1 rounded border border-slate-200 text-xs text-slate-600 cursor-pointer"
+                              >
+                                Batal
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteJudgeId(j.id)}
+                              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ==============================================================
+              TAB 4: ADMIN ANTREAN (/antrean)
+              ============================================================== */}
+          {activeTab === 'antrean' && (
+            <section aria-label="Admin Antrean" className="space-y-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-[#100c20]">
+                    Admin Antrean
+                  </h1>
+                  <p className="text-sm text-slate-600 mt-1">
+                    Kelola satu akun khusus untuk mengatur giliran screening di halaman{' '}
+                    <span className="font-mono text-xs">/antrean</span>. Halaman antrean
+                    menampilkan nama peserta yang sedang dipanggil dan persiapan peserta
+                    berikutnya.
+                  </p>
+                </div>
+                <a
+                  href="/antrean"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <span>Buka Halaman Antrean</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+
+              <div className="p-3.5 rounded-xl border border-sky-200 bg-sky-50 text-xs text-sky-900 leading-relaxed">
+                Cara kerja antrean: admin antrean membuka{' '}
+                <span className="font-mono">/antrean</span>, klik tombol{' '}
+                <strong>Admin Antrean</strong> di pojok kanan atas, lalu masuk dengan username
+                &amp; password yang Anda buat di sini. Setelah masuk, panel kontrol khusus admin
+                antrean dapat memanggil peserta berikutnya, menyusun antrean, dan menandai
+                screening selesai. Password disimpan sebagai hash, bukan plaintext. Pastikan
+                provider <strong>Anonymous</strong> aktif di Firebase Console dan aturan
+                Firestore terbaru sudah dideploy.
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#100c20]">
+                    Akun Admin Antrean (1 akun)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Hanya ada satu akun admin antrean. Menyimpan ulang akan memperbarui akun yang
+                    ada, termasuk mereset password.
+                  </p>
+                </div>
+
+                {queueAdminNotice && (
+                  <div
+                    role="status"
+                    className={`p-3 rounded-lg border text-xs ${
+                      queueAdminNotice.type === 'ok'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {queueAdminNotice.text}
+                  </div>
+                )}
+
+                {queueAdminLoading ? (
+                  <div className="h-16 bg-slate-100 rounded-xl animate-pulse" />
+                ) : queueAdminAccount?.exists ? (
+                  <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-emerald-800">Akun aktif</p>
+                      <p className="text-sm font-medium text-[#100c20] mt-0.5">
+                        {queueAdminAccount.name || queueAdminAccount.username}
+                      </p>
+                      <p className="font-mono text-xs text-slate-500 truncate">
+                        @{queueAdminAccount.username} · password tersimpan sebagai hash
+                      </p>
+                      {!queueAdminAccount.hasPassword && (
+                        <p className="text-[11px] text-amber-700 mt-0.5">
+                          Password belum diatur — simpan ulang akun ini agar bisa login.
+                        </p>
+                      )}
+                    </div>
+                    {confirmDeleteQueueAdmin ? (
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveQueueAdmin()}
+                          className="px-2.5 py-1 rounded bg-rose-600 text-white text-xs font-medium cursor-pointer"
+                        >
+                          Ya, Hapus
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteQueueAdmin(false)}
+                          className="px-2.5 py-1 rounded border border-slate-200 text-xs text-slate-600 cursor-pointer"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteQueueAdmin(true)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        Hapus Akun
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Belum ada akun admin antrean. Buat akun pertama di bawah agar panel kontrol di{' '}
+                    <span className="font-mono">/antrean</span> dapat digunakan.
+                  </p>
+                )}
+
+                <form
+                  onSubmit={handleSaveQueueAdmin}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-slate-200"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={queueAdminName}
+                    onChange={(e) => setQueueAdminName(e.target.value)}
+                    placeholder="Nama admin antrean"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={queueAdminUsername}
+                    onChange={(e) => setQueueAdminUsername(e.target.value)}
+                    placeholder="username"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-mono text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={queueAdminPassword}
+                    onChange={(e) => setQueueAdminPassword(e.target.value)}
+                    placeholder="password (min. 8 karakter)"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-mono text-[#100c20] focus:border-[#100c20] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={queueAdminSaving}
+                    className="px-4 py-2 rounded-lg bg-[#100c20] text-white text-sm font-medium hover:bg-[#1f183d] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                  >
+                    {queueAdminSaving
+                      ? 'Menyimpan...'
+                      : queueAdminAccount?.exists
+                      ? 'Perbarui Akun'
+                      : 'Simpan Akun'}
+                  </button>
+                </form>
+              </div>
+            </section>
+          )}
+
+          {/* ==============================================================
+              TAB 5: AKSES ADMIN (admins)
               ============================================================== */}
           {activeTab === 'admins' && (
             <section aria-label="Akses Admin Panitia" className="space-y-6">
