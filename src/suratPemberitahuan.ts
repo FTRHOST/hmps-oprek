@@ -72,39 +72,64 @@ export async function downloadSuratPemberitahuan(
     statusTail = ' dalam daftar cadangan calon anggota kepengurusan HMPS TI 2027.';
   }
 
-  // Cover entire block where original placeholder rows and following lines are located (y from 360 to 520)
-  page.drawRectangle({
-    x: 40,
-    y: 360,
-    width: 520,
-    height: 160,
-    color: white,
-  });
+  // Posisi baris placeholder pada template (koordinat dari atas halaman).
+  // Area putih hanya menutup baris placeholder, bukan paragraf di sekitarnya.
+  const pageHeight = page.getHeight();
+  const TEMPLATE_ROWS = {
+    nama: { top: 346.315556, bottom: 359.604618 },
+    nim: { top: 360.114376, bottom: 373.403438 },
+    divisi: { top: 373.913206, bottom: 387.202268 },
+    dinyatakan: { top: 387.712036, bottom: 401.001098 },
+  } as const;
 
-  const startX = 56.88;
-  const colX = 130.71;
-  let currentY = 472;
-  const lineHeight = 16.5;
+  function coverTemplateRow(row: { top: number; bottom: number }) {
+    const inset = 0.15;
+    const yBottom = pageHeight - row.bottom + inset;
+    const yTop = pageHeight - row.top - inset;
+    page.drawRectangle({
+      x: 54,
+      y: yBottom,
+      width: 490,
+      height: yTop - yBottom,
+      color: white,
+    });
+  }
+
+  function baselineFor(row: { top: number }) {
+    // Baseline teks template (Times New Roman 12pt, ascent 0.891em).
+    return pageHeight - (row.top + fontSize * 0.891);
+  }
+
+  coverTemplateRow(TEMPLATE_ROWS.nama);
+  coverTemplateRow(TEMPLATE_ROWS.nim);
+  coverTemplateRow(TEMPLATE_ROWS.divisi);
+  coverTemplateRow(TEMPLATE_ROWS.dinyatakan);
+
+  const labelX = 92.88;
+  const colonX = 124.38;
+  const valueX = 130.714;
 
   // Draw Nama row
-  page.drawText('Nama', { x: startX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(':', { x: 118, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(nama, { x: colX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  currentY -= lineHeight;
+  let currentY = baselineFor(TEMPLATE_ROWS.nama);
+  page.drawText('Nama', { x: labelX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(':', { x: colonX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(nama, { x: valueX, y: currentY, size: fontSize, font: fontRegular, color: ink });
 
   // Draw NIM row
-  page.drawText('NIM', { x: startX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(':', { x: 118, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(nim, { x: colX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  currentY -= lineHeight;
+  currentY = baselineFor(TEMPLATE_ROWS.nim);
+  page.drawText('NIM', { x: labelX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(':', { x: colonX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(nim, { x: valueX, y: currentY, size: fontSize, font: fontRegular, color: ink });
 
   // Draw Divisi row
-  page.drawText('Divisi', { x: startX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(':', { x: 118, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  page.drawText(divisi, { x: colX, y: currentY, size: fontSize, font: fontRegular, color: ink });
-  currentY -= (lineHeight + 4);
+  currentY = baselineFor(TEMPLATE_ROWS.divisi);
+  page.drawText('Divisi', { x: labelX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(':', { x: colonX, y: currentY, size: fontSize, font: fontRegular, color: ink });
+  page.drawText(divisi, { x: valueX, y: currentY, size: fontSize, font: fontRegular, color: ink });
 
   // Draw Dinyatakan status row
+  currentY = baselineFor(TEMPLATE_ROWS.dinyatakan);
+  const startX = 56.88;
   const prefix = 'Dinyatakan ';
   page.drawText(prefix, { x: startX, y: currentY, size: fontSize, font: fontRegular, color: ink });
   const prefixWidth = fontRegular.widthOfTextAtSize(prefix, fontSize);
