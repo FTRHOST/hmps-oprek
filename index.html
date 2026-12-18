@@ -643,6 +643,131 @@
       max-width: calc(585 * var(--u));
     }
 
+    /* Hero loading skeleton — tampil sampai data Firestore berhasil didapat */
+    .hero-skeleton {
+      display: none;
+      width: 100%;
+    }
+
+    .hero-copy.is-loading .hero-skeleton {
+      display: block;
+    }
+
+    .hero-copy.is-loading .hero-content {
+      display: none;
+    }
+
+    .skeleton-shape {
+      background: linear-gradient(
+        100deg,
+        rgba(20, 17, 35, 0.07) 18%,
+        rgba(20, 17, 35, 0.14) 36%,
+        rgba(20, 17, 35, 0.07) 54%
+      );
+      background-size: 220% 100%;
+      animation: skeletonShimmer 1.6s linear infinite;
+    }
+
+    @keyframes skeletonShimmer {
+      0% {
+        background-position: 120% 0;
+      }
+      100% {
+        background-position: -120% 0;
+      }
+    }
+
+    .hero-skeleton-title-row {
+      width: min(calc(455 * var(--u)), 88%);
+      height: calc(68 * var(--u));
+      border-radius: calc(14 * var(--u));
+    }
+
+    .hero-skeleton-title-row2 {
+      display: flex;
+      align-items: center;
+      gap: calc(16 * var(--u));
+      margin-top: calc(18 * var(--u));
+    }
+
+    .hero-skeleton-icon {
+      width: calc(64 * var(--u));
+      height: calc(64 * var(--u));
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .hero-skeleton-title-2 {
+      width: min(calc(460 * var(--u)), 78%);
+      height: calc(64 * var(--u));
+      border-radius: calc(14 * var(--u));
+    }
+
+    .hero-skeleton-status {
+      display: flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+      margin-top: calc(28 * var(--u));
+      margin-bottom: calc(14 * var(--u));
+      flex-wrap: wrap;
+    }
+
+    .hero-skeleton-pill {
+      width: calc(155 * var(--u));
+      height: calc(30 * var(--u));
+      border-radius: 999px;
+    }
+
+    .hero-skeleton-target {
+      width: min(calc(210 * var(--u)), 55%);
+      height: calc(16 * var(--u));
+      border-radius: 999px;
+    }
+
+    .hero-skeleton-countdown {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: calc(10 * var(--u)) 0;
+    }
+
+    .hero-skeleton-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      padding: 0 calc(8 * var(--u));
+    }
+
+    .hero-skeleton-val {
+      width: min(calc(82 * var(--u)), 80%);
+      height: calc(62 * var(--u));
+      border-radius: calc(12 * var(--u));
+    }
+
+    .hero-skeleton-unit {
+      width: calc(44 * var(--u));
+      height: calc(12 * var(--u));
+      border-radius: 999px;
+    }
+
+    .hero-skeleton-desc {
+      width: min(calc(560 * var(--u)), 100%);
+      height: calc(20 * var(--u));
+      border-radius: calc(8 * var(--u));
+      margin-top: calc(24 * var(--u));
+    }
+
+    .hero-skeleton-desc--short {
+      width: min(calc(400 * var(--u)), 78%);
+      margin-top: calc(10 * var(--u));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton-shape {
+        animation: none;
+      }
+    }
+
     /* ======================================================================
        STAGE INNER VIEWS: DIVISI & PENGUMUMAN
        ====================================================================== */
@@ -1418,66 +1543,98 @@
           </div>
 
           <!-- Right Headline & Live Countdown -->
-          <div class="hero-copy">
-            <h1 class="hero-h1">
-              <span id="heroJudul">Open Recruitment</span>
-              <span class="hero-h1-line2">
-                <img
-                  class="layers-icon"
-                  src="/assets/aistudio/kabinet_2accdc5c.png"
-                  alt="Logo Kabinet HMPS TI UIN SAGA"
-                  referrerpolicy="no-referrer"
-                />
-                <span id="heroJudulKedua">HMPS TI 2027.</span>
-              </span>
-            </h1>
-
-            <div class="countdown-wrap" aria-live="polite">
-              <div class="countdown-status-row">
-                <span class="countdown-badge" id="heroCountdownBadge">Menuju Pengumuman</span>
-                <span class="countdown-target-label" id="heroTargetText"></span>
+          <div class="hero-copy is-loading" id="heroCopy" aria-busy="true">
+            <div class="hero-skeleton" aria-hidden="true">
+              <div class="skeleton-shape hero-skeleton-title-row"></div>
+              <div class="hero-skeleton-title-row2">
+                <div class="skeleton-shape hero-skeleton-icon"></div>
+                <div class="skeleton-shape hero-skeleton-title-2"></div>
               </div>
+              <div class="hero-skeleton-status">
+                <div class="skeleton-shape hero-skeleton-pill"></div>
+                <div class="skeleton-shape hero-skeleton-target"></div>
+              </div>
+              <div class="hero-skeleton-countdown">
+                <div class="hero-skeleton-cell">
+                  <div class="skeleton-shape hero-skeleton-val"></div>
+                  <div class="skeleton-shape hero-skeleton-unit"></div>
+                </div>
+                <div class="hero-skeleton-cell">
+                  <div class="skeleton-shape hero-skeleton-val"></div>
+                  <div class="skeleton-shape hero-skeleton-unit"></div>
+                </div>
+                <div class="hero-skeleton-cell">
+                  <div class="skeleton-shape hero-skeleton-val"></div>
+                  <div class="skeleton-shape hero-skeleton-unit"></div>
+                </div>
+                <div class="hero-skeleton-cell">
+                  <div class="skeleton-shape hero-skeleton-val"></div>
+                  <div class="skeleton-shape hero-skeleton-unit"></div>
+                </div>
+              </div>
+              <div class="skeleton-shape hero-skeleton-desc"></div>
+              <div class="skeleton-shape hero-skeleton-desc hero-skeleton-desc--short"></div>
+            </div>
 
-              <div id="heroCountdownPanel">
-                <div class="countdown-grid" role="timer" aria-label="Hitung mundur pengumuman">
-                  <div class="countdown-cell">
-                    <span class="countdown-val" id="cdDays">00</span>
-                    <span class="countdown-unit">HARI</span>
+            <div class="hero-content">
+              <h1 class="hero-h1">
+                <span id="heroJudul"></span>
+                <span class="hero-h1-line2">
+                  <img
+                    class="layers-icon"
+                    src="/assets/aistudio/kabinet_2accdc5c.png"
+                    alt="Logo Kabinet HMPS TI UIN SAGA"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span id="heroJudulKedua"></span>
+                </span>
+              </h1>
+
+              <div class="countdown-wrap" aria-live="polite">
+                <div class="countdown-status-row">
+                  <span class="countdown-badge" id="heroCountdownBadge"></span>
+                  <span class="countdown-target-label" id="heroTargetText"></span>
+                </div>
+
+                <div id="heroCountdownPanel">
+                  <div class="countdown-grid" role="timer" aria-label="Hitung mundur pengumuman">
+                    <div class="countdown-cell">
+                      <span class="countdown-val" id="cdDays">00</span>
+                      <span class="countdown-unit">HARI</span>
+                    </div>
+                    <div class="countdown-cell">
+                      <span class="countdown-val" id="cdHours">00</span>
+                      <span class="countdown-unit">JAM</span>
+                    </div>
+                    <div class="countdown-cell">
+                      <span class="countdown-val" id="cdMins">00</span>
+                      <span class="countdown-unit">MENIT</span>
+                    </div>
+                    <div class="countdown-cell">
+                      <span class="countdown-val" id="cdSecs">00</span>
+                      <span class="countdown-unit">DETIK</span>
+                    </div>
                   </div>
-                  <div class="countdown-cell">
-                    <span class="countdown-val" id="cdHours">00</span>
-                    <span class="countdown-unit">JAM</span>
-                  </div>
-                  <div class="countdown-cell">
-                    <span class="countdown-val" id="cdMins">00</span>
-                    <span class="countdown-unit">MENIT</span>
-                  </div>
-                  <div class="countdown-cell">
-                    <span class="countdown-val" id="cdSecs">00</span>
-                    <span class="countdown-unit">DETIK</span>
-                  </div>
+                </div>
+
+                <div class="hero-code-panel" id="heroCodePanel">
+                  <form class="hero-code-form" id="uniqueCodeForm">
+                    <label for="uniqueCodeInput" class="sr-only">Masukkan Kode Unik</label>
+                    <input
+                      type="text"
+                      id="uniqueCodeInput"
+                      class="hero-code-input"
+                      placeholder="Masukkan kode unik peserta (mis. TI27-001)..."
+                      autocomplete="off"
+                    />
+                    <button type="submit" class="hero-code-btn">Cek Hasil</button>
+                  </form>
+                  <div class="hero-code-error" id="uniqueCodeError" role="alert"></div>
                 </div>
               </div>
 
-              <div class="hero-code-panel" id="heroCodePanel">
-                <form class="hero-code-form" id="uniqueCodeForm">
-                  <label for="uniqueCodeInput" class="sr-only">Masukkan Kode Unik</label>
-                  <input
-                    type="text"
-                    id="uniqueCodeInput"
-                    class="hero-code-input"
-                    placeholder="Masukkan kode unik peserta (mis. TI27-001)..."
-                    autocomplete="off"
-                  />
-                  <button type="submit" class="hero-code-btn">Cek Hasil</button>
-                </form>
-                <div class="hero-code-error" id="uniqueCodeError" role="alert"></div>
-              </div>
+              <p class="hero-desc" id="heroSubJudul"></p>
             </div>
-
-            <p class="hero-desc" id="heroSubJudul">
-              Himpunan Mahasiswa Program Studi Teknologi Informasi Fakultas Sains dan Teknologi Universitas Islam Negeri Salatiga
-            </p>
           </div>
         </div>
 
@@ -1789,45 +1946,49 @@
         }
       ];
 
-      function defaultTargetISO() {
-        const d = new Date(Date.now() + (3 * 86400 + 14 * 3600 + 27 * 60) * 1000);
-        return d.toISOString();
-      }
-
       const candidates = SEED_CANDIDATES.slice();
+      let portalSettingsReady = false;
       const settings = {
-        judul: 'Open Recruitment',
-        judulKedua: 'HMPS TI 2027.',
-        subJudul: 'Himpunan Mahasiswa Program Studi Teknologi Informasi Fakultas Sains dan Teknologi Universitas Islam Negeri Salatiga',
-        targetISO: defaultTargetISO(),
-        linkPendaftaran: 'https://docs.google.com/forms/d/e/1FAIpQLSeKDGsKnDPtwXToZ_rIoz5gUUhbUyz0QtxmCVRko2DKCZgjBw/viewform?usp=header'
+        judul: '',
+        judulKedua: '',
+        subJudul: '',
+        targetISO: '',
+        linkPendaftaran: ''
       };
 
+      const elHeroCopy = document.getElementById('heroCopy');
       const elHeroJudul = document.getElementById('heroJudul');
       const elHeroJudulKedua = document.getElementById('heroJudulKedua');
       const elHeroSubJudul = document.getElementById('heroSubJudul');
       const elBtnOpenPortal = document.getElementById('btnOpenPortal');
 
       function applyPortalSettings(remote) {
-        if (!remote) return;
-        if (remote.judul) {
-          settings.judul = remote.judul;
-          if (elHeroJudul) elHeroJudul.textContent = remote.judul;
+        if (
+          !remote ||
+          typeof remote.judul !== 'string' || !remote.judul.trim() ||
+          typeof remote.subJudul !== 'string' || !remote.subJudul.trim() ||
+          typeof remote.waktuPengumuman !== 'string' || !remote.waktuPengumuman.trim()
+        ) {
+          return;
         }
-        if (remote.judulKedua !== undefined) {
-          settings.judulKedua = remote.judulKedua;
-          if (elHeroJudulKedua) elHeroJudulKedua.textContent = remote.judulKedua;
-        }
-        if (remote.subJudul) {
-          settings.subJudul = remote.subJudul;
-          if (elHeroSubJudul) elHeroSubJudul.textContent = remote.subJudul;
-        }
-        if (remote.waktuPengumuman) {
-          settings.targetISO = remote.waktuPengumuman;
-        }
-        if (remote.linkPendaftaran) {
+
+        settings.judul = remote.judul;
+        settings.judulKedua = typeof remote.judulKedua === 'string' ? remote.judulKedua : '';
+        settings.subJudul = remote.subJudul;
+        settings.targetISO = remote.waktuPengumuman;
+
+        if (elHeroJudul) elHeroJudul.textContent = settings.judul;
+        if (elHeroJudulKedua) elHeroJudulKedua.textContent = settings.judulKedua;
+        if (elHeroSubJudul) elHeroSubJudul.textContent = settings.subJudul;
+        if (typeof remote.linkPendaftaran === 'string' && remote.linkPendaftaran) {
           settings.linkPendaftaran = remote.linkPendaftaran;
           if (elBtnOpenPortal) elBtnOpenPortal.setAttribute('href', remote.linkPendaftaran);
+        }
+
+        portalSettingsReady = true;
+        if (elHeroCopy) {
+          elHeroCopy.classList.remove('is-loading');
+          elHeroCopy.setAttribute('aria-busy', 'false');
         }
         updateCountdownUI();
       }
@@ -1882,6 +2043,7 @@
       let lastOpenState = null;
 
       function updateCountdownUI() {
+        if (!portalSettingsReady) return;
         const ms = getRemainingMs();
         const open = isAnnouncementOpen();
         const totalSecs = Math.floor(ms / 1000);
@@ -2015,6 +2177,10 @@
 
       async function handleUniqueCodeSubmit(rawQuery) {
         const q = (rawQuery || '').trim();
+        if (!portalSettingsReady) {
+          elUniqueCodeError.textContent = 'Data pengumuman sedang dimuat. Silakan coba lagi sebentar.';
+          return;
+        }
         if (!isAnnouncementOpen()) {
           elUniqueCodeError.textContent = 'Pengumuman belum dibuka.';
           return;

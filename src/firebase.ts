@@ -598,6 +598,30 @@ export async function removeCandidatesBatch(kodeUniks: string[]): Promise<number
   }
 }
 
+export async function resetCandidateAssessments(kodeUniks: string[]): Promise<number> {
+  if (!kodeUniks.length) return 0;
+  const batch = writeBatch(db);
+  let count = 0;
+  for (const id of kodeUniks) {
+    const cleanId = id.trim().slice(0, CANDIDATE_LIMITS.KODE_MAX);
+    if (cleanId && VALID_ID_REGEX.test(cleanId)) {
+      batch.update(doc(db, 'candidates', cleanId), {
+        assessments: {},
+        totalScore: 0,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+    }
+  }
+  if (count === 0) return 0;
+  try {
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'candidates');
+  }
+}
+
 export async function saveCandidatesBatch(inputs: CandidateInput[]): Promise<number> {
   if (!inputs.length) return 0;
   const bounded = inputs.slice(0, 500).map(sanitizeCandidateInput);

@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
@@ -39,6 +40,7 @@ import {
   removeCandidatesBatch,
   removeJudge,
   removeQueueAdminAccount,
+  resetCandidateAssessments,
   saveCandidate,
   saveCandidatesBatch,
   saveJudge,
@@ -272,6 +274,10 @@ export default function MiminApp() {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [csvImporting, setCsvImporting] = useState(false);
   const csvFileInputRef = useRef<HTMLInputElement>(null);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [confirmResetCode, setConfirmResetCode] = useState<string | null>(null);
+  const [confirmResetSelected, setConfirmResetSelected] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   function handleToggleSelectAll() {
     if (selectedKodeUniks.size === filteredCandidates.length && filteredCandidates.length > 0) {
@@ -851,6 +857,48 @@ export default function MiminApp() {
     }
   }
 
+  function candidateHasAssessment(c: CandidateData): boolean {
+    return Object.keys(c.assessments || {}).length > 0 || (c.totalScore || 0) > 0;
+  }
+
+  async function performResetAssessments(targetIds: string[]) {
+    if (targetIds.length === 0) return;
+    setResetBusy(true);
+    setCandidatesNotice(null);
+    try {
+      const count = await resetCandidateAssessments(targetIds);
+      const idSet = new Set(targetIds);
+      setCandidates((prev) =>
+        prev.map((c) =>
+          idSet.has(c.kodeUnik) ? { ...c, assessments: {}, totalScore: 0 } : c
+        )
+      );
+      setConfirmResetCode(null);
+      setConfirmResetSelected(false);
+      setConfirmResetAll(false);
+      setCandidatesNotice({
+        type: 'ok',
+        text: `Penilaian ${count} peserta berhasil direset. Peserta dapat dinilai ulang oleh penilai.`,
+      });
+    } catch (err) {
+      setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function handleResetAllAssessments() {
+    await performResetAssessments(candidates.map((c) => c.kodeUnik));
+  }
+
+  async function handleResetSelectedAssessments() {
+    await performResetAssessments(Array.from(selectedKodeUniks));
+  }
+
+  async function handleResetCandidateAssessment(kodeUnik: string) {
+    await performResetAssessments([kodeUnik]);
+  }
+
   async function handleDeleteCandidate(kodeUnik: string) {
     setDeletingCode(kodeUnik);
     setCandidatesNotice(null);
@@ -1081,6 +1129,19 @@ export default function MiminApp() {
     }
     return { total: candidates.length, diterima, cadangan, belum };
   }, [candidates]);
+
+  const scoredCandidateCount = useMemo(
+    () => candidates.filter((c) => candidateHasAssessment(c)).length,
+    [candidates]
+  );
+
+  const selectedHasAssessment = useMemo(
+    () =>
+      candidates.some(
+        (c) => selectedKodeUniks.has(c.kodeUnik) && candidateHasAssessment(c)
+      ),
+    [candidates, selectedKodeUniks]
+  );
 
   function handleExportCandidatesCsv() {
     setCandidatesNotice(null);
@@ -1819,7 +1880,7 @@ export default function MiminApp() {
                     <span className="text-slate-600">Terpilih: <strong className="text-[#100c20]">{selectedKodeUniks.size}</strong></span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {selectedKodeUniks.size > 0 && (
                       <button
                         type="button"
@@ -1829,6 +1890,91 @@ export default function MiminApp() {
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{bulkDeleting ? 'Menghapus...' : `Hapus Terpilih (${selectedKodeUniks.size})`}</span>
+                      </button>
+                    )}
+
+                    {selectedKodeUniks.size > 0 &&
+                      (confirmResetSelected ? (
+                        <div className="inline-flex items-center gap-2">
+                          <span className="text-amber-700 font-medium">
+                            Reset penilaian {selectedKodeUniks.size} peserta terpilih?
+                          </span>
+                          <button
+                            type="button"
+                            disabled={resetBusy}
+                            onClick={() => void handleResetSelectedAssessments()}
+                            className="px-3 py-1.5 rounded bg-amber-500 text-white font-medium hover:bg-amber-600 cursor-pointer disabled:opacity-60"
+                          >
+                            {resetBusy ? 'Mereset...' : 'Ya, Reset'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={resetBusy}
+                            onClick={() => setConfirmResetSelected(false)}
+                            className="px-3 py-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-60"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={resetBusy || !selectedHasAssessment}
+                          title={
+                            selectedHasAssessment
+                              ? 'Kosongkan seluruh skor dan catatan penilai untuk peserta terpilih'
+                              : 'Peserta terpilih belum memiliki penilaian'
+                          }
+                          onClick={() => {
+                            setConfirmResetSelected(true);
+                            setConfirmResetAll(false);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 font-medium hover:bg-amber-100 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset Penilaian Terpilih ({selectedKodeUniks.size})</span>
+                        </button>
+                      ))}
+
+                    {confirmResetAll ? (
+                      <div className="inline-flex items-center gap-2">
+                        <span className="text-amber-700 font-medium">
+                          Yakin reset penilaian semua {candidates.length} peserta?
+                        </span>
+                        <button
+                          type="button"
+                          disabled={resetBusy}
+                          onClick={() => void handleResetAllAssessments()}
+                          className="px-3 py-1.5 rounded bg-amber-500 text-white font-medium hover:bg-amber-600 cursor-pointer disabled:opacity-60"
+                        >
+                          {resetBusy ? 'Mereset...' : 'Ya, Reset Semua'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resetBusy}
+                          onClick={() => setConfirmResetAll(false)}
+                          className="px-3 py-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-60"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={resetBusy || scoredCandidateCount === 0}
+                        title={
+                          scoredCandidateCount > 0
+                            ? `Reset penilaian ${scoredCandidateCount} peserta yang sudah dinilai`
+                            : 'Belum ada peserta yang memiliki penilaian'
+                        }
+                        onClick={() => {
+                          setConfirmResetAll(true);
+                          setConfirmResetSelected(false);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 font-medium hover:bg-amber-100 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reset Penilaian</span>
                       </button>
                     )}
 
@@ -1996,7 +2142,26 @@ export default function MiminApp() {
                               })()}
                             </td>
                             <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                              {confirmDeleteCode === c.kodeUnik ? (
+                              {confirmResetCode === c.kodeUnik ? (
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={resetBusy}
+                                    onClick={() => void handleResetCandidateAssessment(c.kodeUnik)}
+                                    className="px-2.5 py-1 rounded bg-amber-500 text-white text-xs font-medium hover:bg-amber-600 cursor-pointer disabled:opacity-60"
+                                  >
+                                    {resetBusy ? 'Mereset...' : 'Ya, Reset'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={resetBusy}
+                                    onClick={() => setConfirmResetCode(null)}
+                                    className="px-2.5 py-1 rounded border border-slate-200 text-xs text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-60"
+                                  >
+                                    Batal
+                                  </button>
+                                </div>
+                              ) : confirmDeleteCode === c.kodeUnik ? (
                                 <div className="inline-flex items-center gap-2">
                                   <button
                                     type="button"
@@ -2016,6 +2181,20 @@ export default function MiminApp() {
                                 </div>
                               ) : (
                                 <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={resetBusy || !candidateHasAssessment(c)}
+                                    onClick={() => setConfirmResetCode(c.kodeUnik)}
+                                    aria-label={`Reset penilaian ${c.nama}`}
+                                    title={
+                                      candidateHasAssessment(c)
+                                        ? 'Reset penilaian peserta ini'
+                                        : 'Belum ada penilaian untuk direset'
+                                    }
+                                    className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-amber-700 hover:border-amber-200 hover:bg-amber-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => openEditCandidate(c)}
