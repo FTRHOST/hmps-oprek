@@ -1,0 +1,6 @@
+{
+  "name": "HMPS Open Recruitment 2026",
+  "description": "Portal resmi Open Recruitment HMPS 2026 dengan hitung mundur pengumuman, cek status kelulusan, dan portal penilaian tim penilai.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

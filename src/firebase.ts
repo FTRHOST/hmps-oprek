@@ -1,0 +1,874 @@
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type Unsubscribe as AuthUnsubscribe,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
+import { handleFirestoreError, OperationType } from './firestoreErrors';
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+
+export const PRIMARY_ADMIN_EMAIL = 'fathironmy4@gmail.com';
+
+export const DIVISIONS = ['Humas', 'RnD', 'Medinfo', 'PSDM', 'Ecotif'] as const;
+export type DivisionName = (typeof DIVISIONS)[number];
+
+export const CANDIDATE_STATUSES = ['DITERIMA', 'CADANGAN', 'BELUM LOLOS'] as const;
+export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
+
+export const PORTAL_LIMITS = {
+  JUDUL_MIN: 1,
+  JUDUL_MAX: 120,
+  JUDUL_KEDUA_MAX: 120,
+  SUBJUDUL_MIN: 1,
+  SUBJUDUL_MAX: 500,
+  WAKTU_MAX: 64,
+  LINK_MIN: 8,
+  LINK_MAX: 500,
+} as const;
+
+export const CANDIDATE_LIMITS = {
+  KODE_MIN: 3,
+  KODE_MAX: 32,
+  NIM_MIN: 3,
+  NIM_MAX: 32,
+  NAMA_MIN: 1,
+  NAMA_MAX: 120,
+  CATATAN_MAX: 600,
+  FOTO_MAX: 500,
+} as const;
+
+export const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+export const VALID_URL_REGEX = /^https?:\/\/.+/i;
+
+export interface PortalSettingsData {
+  judul?: string;
+  judulKedua?: string;
+  subJudul?: string;
+  waktuPengumuman?: string;
+  linkPendaftaran?: string;
+}
+
+export interface PortalSettingsInput {
+  judul: string;
+  judulKedua: string;
+  subJudul: string;
+  waktuPengumuman: string;
+  linkPendaftaran: string;
+}
+
+export interface JudgeAssessment {
+  score: number;
+  notes: string;
+  updatedAt?: string;
+}
+
+export interface CandidateData {
+  kodeUnik: string;
+  nim: string;
+  nama: string;
+  divisi: DivisionName | string;
+  status: CandidateStatus | string;
+  catatan?: string;
+  foto?: string;
+  email?: string;
+  noHp?: string;
+  tempatTanggalLahir?: string;
+  angkatan?: string;
+  alamatDomisili?: string;
+  motivasi?: string;
+  divisiAlternatif?: string;
+  alasanDivisi?: string;
+  cv?: string;
+  suratKesanggupan?: string;
+  ktmKhs?: string;
+  portofolio?: string;
+  fotoFormal?: string;
+  buktiFollow?: string;
+  assessments?: Record<string, JudgeAssessment>;
+  totalScore?: number;
+}
+
+export interface CandidateInput extends Partial<CandidateData> {
+  kodeUnik: string;
+  nim: string;
+  nama: string;
+  divisi: DivisionName;
+  status: CandidateStatus;
+}
+
+export interface AdminUserRecord {
+  uid: string;
+  email: string;
+  role: 'admin';
+}
+
+function parseTimestampOrString(value: unknown): string | undefined {
+  if (!value) return undefined;
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    'toDate' in value &&
+    typeof (value as { toDate: () => Date }).toDate === 'function'
+  ) {
+    const date = (value as { toDate: () => Date }).toDate();
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim().slice(0, PORTAL_LIMITS.WAKTU_MAX);
+    if (!trimmed) return undefined;
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  }
+  return undefined;
+}
+
+function parsePortalSnapshotData(raw: Record<string, unknown>): PortalSettingsData {
+  const parsed: PortalSettingsData = {};
+
+  if (typeof raw.judul === 'string' && raw.judul.trim()) {
+    parsed.judul = raw.judul.trim().slice(0, PORTAL_LIMITS.JUDUL_MAX);
+  }
+  if (typeof raw.judulKedua === 'string') {
+    parsed.judulKedua = raw.judulKedua.trim().slice(0, PORTAL_LIMITS.JUDUL_KEDUA_MAX);
+  }
+  if (typeof raw.subJudul === 'string' && raw.subJudul.trim()) {
+    parsed.subJudul = raw.subJudul.trim().slice(0, PORTAL_LIMITS.SUBJUDUL_MAX);
+  }
+  const waktuISO = parseTimestampOrString(raw.waktuPengumuman);
+  if (waktuISO) {
+    parsed.waktuPengumuman = waktuISO;
+  }
+  if (
+    typeof raw.linkPendaftaran === 'string' &&
+    VALID_URL_REGEX.test(raw.linkPendaftaran.trim())
+  ) {
+    parsed.linkPendaftaran = raw.linkPendaftaran.trim().slice(0, PORTAL_LIMITS.LINK_MAX);
+  }
+
+  return parsed;
+}
+
+async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+if (typeof window !== 'undefined') {
+  void testConnection();
+}
+
+/* ==========================================================================
+   PUBLIC PORTAL READERS
+   ========================================================================== */
+
+export function subscribePortalSettings(
+  onUpdate: (settings: PortalSettingsData | null) => void
+): Unsubscribe {
+  const docPath = 'portal_settings/config';
+  const ref = doc(db, 'portal_settings', 'config');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate(null);
+        return;
+      }
+      onUpdate(parsePortalSnapshotData((snap.data() || {}) as Record<string, unknown>));
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.GET, docPath);
+    }
+  );
+}
+
+export async function fetchCandidateByCode(rawCode: string): Promise<CandidateData | null> {
+  const cleaned = rawCode.trim().slice(0, CANDIDATE_LIMITS.KODE_MAX);
+  if (!cleaned || !VALID_ID_REGEX.test(cleaned)) {
+    return null;
+  }
+
+  const normalizedUpper = cleaned.toUpperCase();
+  const candidatesToTry =
+    normalizedUpper === cleaned ? [cleaned] : [normalizedUpper, cleaned];
+
+  for (const id of candidatesToTry) {
+    const docPath = `candidates/${id}`;
+    try {
+      const snap = await getDoc(doc(db, 'candidates', id));
+      if (snap.exists()) {
+        const d = snap.data() || {};
+        return {
+          kodeUnik: typeof d.kodeUnik === 'string' ? d.kodeUnik.slice(0, CANDIDATE_LIMITS.KODE_MAX) : id,
+          nim: typeof d.nim === 'string' ? d.nim.slice(0, CANDIDATE_LIMITS.NIM_MAX) : '',
+          nama: typeof d.nama === 'string' ? d.nama.slice(0, CANDIDATE_LIMITS.NAMA_MAX) : '-',
+          divisi: typeof d.divisi === 'string' ? d.divisi : 'Humas',
+          status: typeof d.status === 'string' ? d.status : 'BELUM LOLOS',
+          catatan: typeof d.catatan === 'string' ? d.catatan.slice(0, CANDIDATE_LIMITS.CATATAN_MAX) : '',
+          foto: typeof d.foto === 'string' ? d.foto.slice(0, CANDIDATE_LIMITS.FOTO_MAX) : '',
+        };
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, docPath);
+    }
+  }
+
+  return null;
+}
+
+/* ==========================================================================
+   ADMIN AUTHENTICATION (/mimin)
+   ========================================================================== */
+
+export function subscribeAuthState(callback: (user: User | null) => void): AuthUnsubscribe {
+  return onAuthStateChanged(auth, callback);
+}
+
+export async function signInWithGooglePopup(): Promise<User> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
+  return result.user;
+}
+
+export async function signOutAdmin(): Promise<void> {
+  await signOut(auth);
+}
+
+export async function checkAdminAccess(
+  user: User | null
+): Promise<{ isAdmin: boolean; isPrimaryAdmin: boolean }> {
+  if (!user || !user.emailVerified) {
+    return { isAdmin: false, isPrimaryAdmin: false };
+  }
+  if (user.email === PRIMARY_ADMIN_EMAIL) {
+    return { isAdmin: true, isPrimaryAdmin: true };
+  }
+
+  const docPath = `admins/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'admins', user.uid));
+    return { isAdmin: snap.exists(), isPrimaryAdmin: false };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+}
+
+/* ==========================================================================
+   ADMIN PORTAL SETTINGS CRUD (/mimin)
+   ========================================================================== */
+
+export async function getPortalSettingsOnce(): Promise<{
+  exists: boolean;
+  data: PortalSettingsData | null;
+}> {
+  const docPath = 'portal_settings/config';
+  try {
+    const snap = await getDoc(doc(db, 'portal_settings', 'config'));
+    if (!snap.exists()) {
+      return { exists: false, data: null };
+    }
+    return {
+      exists: true,
+      data: parsePortalSnapshotData((snap.data() || {}) as Record<string, unknown>),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+}
+
+export async function savePortalSettings(input: PortalSettingsInput): Promise<void> {
+  const judul = input.judul.trim().slice(0, PORTAL_LIMITS.JUDUL_MAX);
+  const judulKedua = input.judulKedua.trim().slice(0, PORTAL_LIMITS.JUDUL_KEDUA_MAX);
+  const subJudul = input.subJudul.trim().slice(0, PORTAL_LIMITS.SUBJUDUL_MAX);
+  const linkPendaftaran = input.linkPendaftaran.trim().slice(0, PORTAL_LIMITS.LINK_MAX);
+  const parsedDate = new Date(input.waktuPengumuman);
+
+  if (judul.length < PORTAL_LIMITS.JUDUL_MIN) {
+    throw new Error('Judul utama wajib diisi (minimal 1 karakter).');
+  }
+  if (subJudul.length < PORTAL_LIMITS.SUBJUDUL_MIN) {
+    throw new Error('Sub judul wajib diisi (minimal 1 karakter).');
+  }
+  if (Number.isNaN(parsedDate.getTime())) {
+    throw new Error('Waktu pengumuman tidak valid.');
+  }
+  if (linkPendaftaran.length < PORTAL_LIMITS.LINK_MIN || !VALID_URL_REGEX.test(linkPendaftaran)) {
+    throw new Error('Link pendaftaran harus diawali http:// atau https://.');
+  }
+
+  const waktuPengumuman = parsedDate.toISOString().slice(0, PORTAL_LIMITS.WAKTU_MAX);
+  const docPath = 'portal_settings/config';
+  const ref = doc(db, 'portal_settings', 'config');
+
+  let alreadyExists = false;
+  try {
+    const existingSnap = await getDoc(ref);
+    alreadyExists = existingSnap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+
+  if (alreadyExists) {
+    try {
+      await updateDoc(ref, {
+        judul,
+        judulKedua,
+        subJudul,
+        waktuPengumuman,
+        linkPendaftaran,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+  } else {
+    try {
+      await setDoc(ref, {
+        judul,
+        judulKedua,
+        subJudul,
+        waktuPengumuman,
+        linkPendaftaran,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, docPath);
+    }
+  }
+}
+
+/* ==========================================================================
+   ADMIN CANDIDATES CRUD (/mimin)
+   ========================================================================== */
+
+export function generateRandomCode(): string {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let res = '';
+  for (let i = 0; i < 6; i++) {
+    res += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return res;
+}
+
+export async function listAllCandidates(maxResults = 200): Promise<CandidateData[]> {
+  const path = 'candidates';
+  try {
+    const q = query(collection(db, path), orderBy('kodeUnik'), limit(maxResults));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() || {};
+      return {
+        kodeUnik: typeof data.kodeUnik === 'string' ? data.kodeUnik : d.id,
+        nim: typeof data.nim === 'string' ? data.nim : '',
+        nama: typeof data.nama === 'string' ? data.nama : '-',
+        divisi: typeof data.divisi === 'string' ? data.divisi : 'Humas',
+        status: typeof data.status === 'string' ? data.status : 'BELUM LOLOS',
+        catatan: typeof data.catatan === 'string' ? data.catatan : '',
+        foto: typeof data.foto === 'string' ? data.foto : '',
+        email: typeof data.email === 'string' ? data.email : '',
+        noHp: typeof data.noHp === 'string' ? data.noHp : '',
+        tempatTanggalLahir: typeof data.tempatTanggalLahir === 'string' ? data.tempatTanggalLahir : '',
+        angkatan: typeof data.angkatan === 'string' ? data.angkatan : '',
+        alamatDomisili: typeof data.alamatDomisili === 'string' ? data.alamatDomisili : '',
+        motivasi: typeof data.motivasi === 'string' ? data.motivasi : '',
+        divisiAlternatif: typeof data.divisiAlternatif === 'string' ? data.divisiAlternatif : '',
+        alasanDivisi: typeof data.alasanDivisi === 'string' ? data.alasanDivisi : '',
+        cv: typeof data.cv === 'string' ? data.cv : '',
+        suratKesanggupan: typeof data.suratKesanggupan === 'string' ? data.suratKesanggupan : '',
+        ktmKhs: typeof data.ktmKhs === 'string' ? data.ktmKhs : '',
+        portofolio: typeof data.portofolio === 'string' ? data.portofolio : '',
+        fotoFormal: typeof data.fotoFormal === 'string' ? data.fotoFormal : '',
+        buktiFollow: typeof data.buktiFollow === 'string' ? data.buktiFollow : '',
+        assessments: (data.assessments || {}) as Record<string, JudgeAssessment>,
+        totalScore: typeof data.totalScore === 'number' ? data.totalScore : 0,
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+function sanitizeCandidateInput(input: CandidateInput) {
+  const kodeUnik = (input.kodeUnik && input.kodeUnik.trim().length >= 3)
+    ? input.kodeUnik.trim().toUpperCase().slice(0, CANDIDATE_LIMITS.KODE_MAX)
+    : generateRandomCode();
+  const nim = (input.nim || '').trim().slice(0, CANDIDATE_LIMITS.NIM_MAX);
+  const nama = (input.nama || '').trim().slice(0, CANDIDATE_LIMITS.NAMA_MAX);
+  const divisi = input.divisi || 'Humas';
+  const status = input.status || 'BELUM LOLOS';
+  const catatan = (input.catatan || '').trim().slice(0, CANDIDATE_LIMITS.CATATAN_MAX);
+  const foto = (input.foto || '').trim().slice(0, CANDIDATE_LIMITS.FOTO_MAX);
+
+  const email = (input.email || '').trim().slice(0, 200);
+  const noHp = (input.noHp || '').trim().slice(0, 50);
+  const tempatTanggalLahir = (input.tempatTanggalLahir || '').trim().slice(0, 200);
+  const angkatan = (input.angkatan || '').trim().slice(0, 50);
+  const alamatDomisili = (input.alamatDomisili || '').trim().slice(0, 500);
+  const motivasi = (input.motivasi || '').trim().slice(0, 2000);
+  const divisiAlternatif = (input.divisiAlternatif || '').trim().slice(0, 200);
+  const alasanDivisi = (input.alasanDivisi || '').trim().slice(0, 2000);
+  const cv = (input.cv || '').trim().slice(0, 500);
+  const suratKesanggupan = (input.suratKesanggupan || '').trim().slice(0, 500);
+  const ktmKhs = (input.ktmKhs || '').trim().slice(0, 500);
+  const portofolio = (input.portofolio || '').trim().slice(0, 500);
+  const fotoFormal = (input.fotoFormal || '').trim().slice(0, 500);
+  const buktiFollow = (input.buktiFollow || '').trim().slice(0, 500);
+  const assessments = input.assessments || {};
+  const totalScore = input.totalScore || 0;
+
+  if (!nama) {
+    throw new Error('Nama peserta wajib diisi.');
+  }
+
+  return {
+    kodeUnik,
+    nim: nim || generateRandomCode(),
+    nama,
+    divisi,
+    status,
+    catatan,
+    foto,
+    email,
+    noHp,
+    tempatTanggalLahir,
+    angkatan,
+    alamatDomisili,
+    motivasi,
+    divisiAlternatif,
+    alasanDivisi,
+    cv,
+    suratKesanggupan,
+    ktmKhs,
+    portofolio,
+    fotoFormal,
+    buktiFollow,
+    assessments,
+    totalScore,
+  };
+}
+
+export async function saveCandidate(input: CandidateInput, isEdit: boolean): Promise<void> {
+  const clean = sanitizeCandidateInput(input);
+  const docPath = `candidates/${clean.kodeUnik}`;
+  const ref = doc(db, 'candidates', clean.kodeUnik);
+
+  if (isEdit) {
+    try {
+      await updateDoc(ref, {
+        nim: clean.nim,
+        nama: clean.nama,
+        divisi: clean.divisi,
+        status: clean.status,
+        catatan: clean.catatan,
+        foto: clean.foto,
+        email: clean.email,
+        noHp: clean.noHp,
+        tempatTanggalLahir: clean.tempatTanggalLahir,
+        angkatan: clean.angkatan,
+        alamatDomisili: clean.alamatDomisili,
+        motivasi: clean.motivasi,
+        divisiAlternatif: clean.divisiAlternatif,
+        alasanDivisi: clean.alasanDivisi,
+        cv: clean.cv,
+        suratKesanggupan: clean.suratKesanggupan,
+        ktmKhs: clean.ktmKhs,
+        portofolio: clean.portofolio,
+        fotoFormal: clean.fotoFormal,
+        buktiFollow: clean.buktiFollow,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+    return;
+  }
+
+  let alreadyExists = false;
+  try {
+    const snap = await getDoc(ref);
+    alreadyExists = snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+
+  if (alreadyExists) {
+    throw new Error(`Kode unik "${clean.kodeUnik}" sudah terdaftar. Gunakan mode edit atau kode lain.`);
+  }
+
+  try {
+    await setDoc(ref, {
+      kodeUnik: clean.kodeUnik,
+      nim: clean.nim,
+      nama: clean.nama,
+      divisi: clean.divisi,
+      status: clean.status,
+      catatan: clean.catatan,
+      foto: clean.foto,
+      email: clean.email,
+      noHp: clean.noHp,
+      tempatTanggalLahir: clean.tempatTanggalLahir,
+      angkatan: clean.angkatan,
+      alamatDomisili: clean.alamatDomisili,
+      motivasi: clean.motivasi,
+      divisiAlternatif: clean.divisiAlternatif,
+      alasanDivisi: clean.alasanDivisi,
+      cv: clean.cv,
+      suratKesanggupan: clean.suratKesanggupan,
+      ktmKhs: clean.ktmKhs,
+      portofolio: clean.portofolio,
+      fotoFormal: clean.fotoFormal,
+      buktiFollow: clean.buktiFollow,
+      assessments: clean.assessments || {},
+      totalScore: clean.totalScore || 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, docPath);
+  }
+}
+
+export async function removeCandidate(kodeUnik: string): Promise<void> {
+  const cleanId = kodeUnik.trim().slice(0, CANDIDATE_LIMITS.KODE_MAX);
+  if (!cleanId || !VALID_ID_REGEX.test(cleanId)) {
+    throw new Error('Kode unik tidak valid.');
+  }
+  const docPath = `candidates/${cleanId}`;
+  try {
+    await deleteDoc(doc(db, 'candidates', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}
+
+export async function removeCandidatesBatch(kodeUniks: string[]): Promise<number> {
+  if (!kodeUniks.length) return 0;
+  const batch = writeBatch(db);
+  let count = 0;
+  for (const id of kodeUniks) {
+    const cleanId = id.trim().slice(0, CANDIDATE_LIMITS.KODE_MAX);
+    if (cleanId && VALID_ID_REGEX.test(cleanId)) {
+      const ref = doc(db, 'candidates', cleanId);
+      batch.delete(ref);
+      count++;
+    }
+  }
+  if (count === 0) return 0;
+  try {
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'candidates');
+  }
+}
+
+export async function saveCandidatesBatch(inputs: CandidateInput[]): Promise<number> {
+  if (!inputs.length) return 0;
+  const bounded = inputs.slice(0, 500).map(sanitizeCandidateInput);
+  const batch = writeBatch(db);
+  let count = 0;
+
+  for (const item of bounded) {
+    const ref = doc(db, 'candidates', item.kodeUnik);
+    batch.set(ref, {
+      kodeUnik: item.kodeUnik,
+      nim: item.nim,
+      nama: item.nama,
+      divisi: item.divisi,
+      status: item.status,
+      catatan: item.catatan,
+      foto: item.foto,
+      email: item.email,
+      noHp: item.noHp,
+      tempatTanggalLahir: item.tempatTanggalLahir,
+      angkatan: item.angkatan,
+      alamatDomisili: item.alamatDomisili,
+      motivasi: item.motivasi,
+      divisiAlternatif: item.divisiAlternatif,
+      alasanDivisi: item.alasanDivisi,
+      cv: item.cv,
+      suratKesanggupan: item.suratKesanggupan,
+      ktmKhs: item.ktmKhs,
+      portofolio: item.portofolio,
+      fotoFormal: item.fotoFormal,
+      buktiFollow: item.buktiFollow,
+      assessments: item.assessments || {},
+      totalScore: item.totalScore || 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    count++;
+  }
+
+  try {
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'candidates');
+  }
+}
+
+export interface JudgeRecord {
+  id: string;
+  username: string;
+  password?: string;
+  name: string;
+}
+
+export async function listJudges(maxResults = 50): Promise<JudgeRecord[]> {
+  const path = 'judges';
+  try {
+    const q = query(collection(db, path), limit(maxResults));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() || {};
+      return {
+        id: d.id,
+        username: typeof data.username === 'string' ? data.username : '',
+        password: typeof data.password === 'string' ? data.password : '',
+        name: typeof data.name === 'string' ? data.name : '',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function saveJudge(username: string, password: string, name: string): Promise<string> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
+  const cleanName = name.trim();
+  if (!cleanUser || !cleanPass || !cleanName) {
+    throw new Error('Username, password, dan nama penilai wajib diisi.');
+  }
+  const id = `judge_${cleanUser.replace(/[^a-z0-9_-]/g, '_')}`;
+  const ref = doc(db, 'judges', id);
+  try {
+    await setDoc(ref, {
+      username: cleanUser,
+      password: cleanPass,
+      name: cleanName,
+      createdAt: serverTimestamp(),
+    });
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `judges/${id}`);
+  }
+}
+
+export async function removeJudge(id: string): Promise<void> {
+  const cleanId = id.trim();
+  if (!cleanId) throw new Error('ID penilai tidak valid.');
+  try {
+    await deleteDoc(doc(db, 'judges', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `judges/${cleanId}`);
+  }
+}
+
+export async function verifyJudgeLogin(username: string, password: string): Promise<JudgeRecord | null> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
+  if (!cleanUser || !cleanPass) return null;
+
+  try {
+    const judges = await listJudges(100);
+    const found = judges.find((j) => j.username === cleanUser && j.password === cleanPass);
+    return found || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCandidateAssessment(
+  kodeUnik: string,
+  judgeId: string,
+  score: number,
+  notes: string
+): Promise<void> {
+  const cleanCode = kodeUnik.trim().toUpperCase();
+  const cleanJudge = judgeId.trim();
+  const clampedScore = Math.max(0, Math.min(10, Number(score) || 0));
+  const cleanNotes = (notes || '').trim().slice(0, 500);
+
+  const ref = doc(db, 'candidates', cleanCode);
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      throw new Error(`Peserta dengan kode ${cleanCode} tidak ditemukan.`);
+    }
+    const data = snap.data() || {};
+    const assessments = (data.assessments || {}) as Record<string, JudgeAssessment>;
+    assessments[cleanJudge] = {
+      score: clampedScore,
+      notes: cleanNotes,
+      updatedAt: new Date().toISOString(),
+    };
+
+    let total = 0;
+    for (const jId of Object.keys(assessments)) {
+      total += Number(assessments[jId]?.score || 0);
+    }
+
+    await updateDoc(ref, {
+      assessments,
+      totalScore: total,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `candidates/${cleanCode}`);
+  }
+}
+
+export async function seedSampleCandidates(samples: CandidateInput[]): Promise<number> {
+  const bounded = samples.slice(0, 10).map(sanitizeCandidateInput);
+  const batch = writeBatch(db);
+  let count = 0;
+
+  for (const item of bounded) {
+    const docPath = `candidates/${item.kodeUnik}`;
+    const ref = doc(db, 'candidates', item.kodeUnik);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        batch.set(ref, {
+          kodeUnik: item.kodeUnik,
+          nim: item.nim,
+          nama: item.nama,
+          divisi: item.divisi,
+          status: item.status,
+          catatan: item.catatan,
+          foto: item.foto,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        count += 1;
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, docPath);
+    }
+  }
+
+  if (count === 0) return 0;
+
+  try {
+    await batch.commit();
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'candidates');
+  }
+}
+
+/* ==========================================================================
+   PRIMARY ADMIN REGISTRY (/admins)
+   ========================================================================== */
+
+export async function listAdmins(maxResults = 50): Promise<AdminUserRecord[]> {
+  const path = 'admins';
+  try {
+    const q = query(collection(db, path), limit(maxResults));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() || {};
+      return {
+        uid: d.id,
+        email: typeof data.email === 'string' ? data.email : '',
+        role: 'admin',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function addAdminUser(uid: string, email: string): Promise<void> {
+  const cleanUid = uid.trim().slice(0, 128);
+  const cleanEmail = email.trim().toLowerCase().slice(0, 200);
+
+  if (!cleanUid || !VALID_ID_REGEX.test(cleanUid)) {
+    throw new Error('UID harus valid (hanya huruf, angka, "-" atau "_").');
+  }
+  if (cleanEmail.length < 3 || !cleanEmail.includes('@')) {
+    throw new Error('Alamat email tidak valid.');
+  }
+
+  const docPath = `admins/${cleanUid}`;
+  const ref = doc(db, 'admins', cleanUid);
+
+  let alreadyExists = false;
+  try {
+    const snap = await getDoc(ref);
+    alreadyExists = snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+
+  if (alreadyExists) {
+    try {
+      await updateDoc(ref, {
+        email: cleanEmail,
+        role: 'admin',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, docPath);
+    }
+  } else {
+    try {
+      await setDoc(ref, {
+        email: cleanEmail,
+        role: 'admin',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, docPath);
+    }
+  }
+}
+
+export async function removeAdminUser(uid: string): Promise<void> {
+  const cleanUid = uid.trim().slice(0, 128);
+  if (!cleanUid || !VALID_ID_REGEX.test(cleanUid)) {
+    throw new Error('UID tidak valid.');
+  }
+  const docPath = `admins/${cleanUid}`;
+  try {
+    await deleteDoc(doc(db, 'admins', cleanUid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+}

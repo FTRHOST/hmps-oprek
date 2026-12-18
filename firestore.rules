@@ -1,0 +1,156 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'fathironmy4@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'fathironmy4@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidPortalSetting(data) {
+      return data.keys().hasAll(['judul', 'subJudul', 'waktuPengumuman', 'linkPendaftaran', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['judul', 'judulKedua', 'subJudul', 'waktuPengumuman', 'linkPendaftaran', 'createdAt', 'updatedAt'])
+        && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 120
+        && (!('judulKedua' in data) || (data.judulKedua is string && data.judulKedua.size() <= 120))
+        && data.subJudul is string && data.subJudul.size() >= 1 && data.subJudul.size() <= 500
+        && (
+          data.waktuPengumuman is timestamp ||
+          (data.waktuPengumuman is string && data.waktuPengumuman.size() >= 1 && data.waktuPengumuman.size() <= 64)
+        )
+        && data.linkPendaftaran is string
+        && data.linkPendaftaran.size() >= 8
+        && data.linkPendaftaran.size() <= 500
+        && data.linkPendaftaran.matches('^https?://.+')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll(['kodeUnik', 'nim', 'nama', 'divisi', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['kodeUnik', 'nim', 'nama', 'divisi', 'status', 'catatan', 'foto', 'createdAt', 'updatedAt'])
+        && data.kodeUnik is string && data.kodeUnik.size() >= 3 && data.kodeUnik.size() <= 32 && data.kodeUnik.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nim is string && data.nim.size() >= 3 && data.nim.size() <= 32 && data.nim.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.divisi is string && data.divisi in ['Humas', 'RnD', 'Medinfo', 'PSDM', 'Ecotif']
+        && data.status is string && data.status in ['DITERIMA', 'CADANGAN', 'BELUM LOLOS']
+        && (!('catatan' in data) || (data.catatan is string && data.catatan.size() <= 600))
+        && (!('foto' in data) || (data.foto is string && data.foto.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role is string && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /portal_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidPortalSetting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidPortalSetting(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'judul',
+          'judulKedua',
+          'subJudul',
+          'waktuPengumuman',
+          'linkPendaftaran',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /candidates/{candidateId} {
+      allow get: if isValidId(candidateId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().kodeUnik == candidateId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().kodeUnik == existing().kodeUnik
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nim',
+          'nama',
+          'divisi',
+          'status',
+          'catatan',
+          'foto',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isAdmin() && isValidId(candidateId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isPrimaryAdmin());
+      allow list: if isPrimaryAdmin();
+      allow create: if isPrimaryAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isPrimaryAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'updatedAt']);
+      allow delete: if isPrimaryAdmin() && isValidId(adminId);
+    }
+  }
+}

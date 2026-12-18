@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "PortalSetting": {
+      "title": "PortalSetting",
+      "description": "Konfigurasi publik halaman utama portal Open Recruitment HMPS TI UIN Salatiga (judul, sub judul, waktu pengumuman, dan link pendaftaran).",
+      "type": "object",
+      "properties": {
+        "judul": {
+          "type": "string",
+          "description": "Judul utama pada tampilan Beranda.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "judulKedua": {
+          "type": "string",
+          "description": "Baris kedua judul utama di samping logo kabinet.",
+          "maxLength": 120
+        },
+        "subJudul": {
+          "type": "string",
+          "description": "Sub judul atau deskripsi organisasi pada Beranda.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "waktuPengumuman": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu target pengumuman dibuka (ISO-8601 date-time atau Firestore Timestamp).",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "linkPendaftaran": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL resmi formulir pendaftaran Open Recruitment.",
+          "minLength": 8,
+          "maxLength": 500,
+          "pattern": "^https?://.+"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen konfigurasi."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dokumen konfigurasi."
+        }
+      },
+      "required": [
+        "judul",
+        "subJudul",
+        "waktuPengumuman",
+        "linkPendaftaran"
+      ]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Data hasil seleksi pendaftar Open Recruitment yang diakses melalui kode unik.",
+      "type": "object",
+      "properties": {
+        "kodeUnik": {
+          "type": "string",
+          "description": "Kode unik peserta untuk membuka pengumuman.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nim": {
+          "type": "string",
+          "description": "Nomor Induk Mahasiswa peserta.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nama": {
+          "type": "string",
+          "description": "Nama lengkap peserta.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "divisi": {
+          "type": "string",
+          "description": "Divisi penempatan atau pilihan peserta.",
+          "enum": [
+            "Humas",
+            "RnD",
+            "Medinfo",
+            "PSDM",
+            "Ecotif"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "Status kelulusan peserta.",
+          "enum": [
+            "DITERIMA",
+            "CADANGAN",
+            "BELUM LOLOS"
+          ]
+        },
+        "catatan": {
+          "type": "string",
+          "description": "Catatan resmi panitia untuk peserta.",
+          "maxLength": 600
+        },
+        "foto": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL foto peserta.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan data peserta."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir data peserta."
+        }
+      },
+      "required": [
+        "kodeUnik",
+        "nim",
+        "nama",
+        "divisi",
+        "status"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar UID admin panitia yang berhak mengubah konfigurasi portal dan data peserta.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu penambahan admin."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir data admin."
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/portal_settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/PortalSetting"
+      },
+      "description": "Dokumen konfigurasi portal (ID utama: config) yang menyimpan judul, sub judul, waktu pengumuman, dan link pendaftaran."
+    },
+    "/candidates/{candidateId}": {
+      "schema": {
+        "$ref": "#/entities/Candidate"
+      },
+      "description": "Dokumen hasil seleksi peserta yang diakses langsung berdasarkan kodeUnik sebagai document ID."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Daftar admin terotorisasi."
+    }
+  }
+}

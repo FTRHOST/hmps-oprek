@@ -1,0 +1,2269 @@
+<!doctype html>
+<html lang="id" id="top">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HMPS TI UIN Salatiga — Open Recruitment 2027</title>
+  <meta name="description" content="Portal resmi Open Recruitment HMPS TI UIN Salatiga (Himpunan Mahasiswa Program Studi Teknologi Informasi Universitas Islam Negeri Salatiga)." />
+  <meta property="og:title" content="HMPS TI UIN Salatiga — Open Recruitment 2027" />
+  <meta property="og:description" content="Portal resmi Open Recruitment HMPS TI UIN Salatiga (Himpunan Mahasiswa Program Studi Teknologi Informasi Universitas Islam Negeri Salatiga)." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/assets/aistudio/logoti_ff2eb8f1.png" />
+  <link rel="apple-touch-icon" href="/assets/aistudio/logoti_ff2eb8f1.png" />
+  <style>
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400 600;
+      font-display: swap;
+      src: url('https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2') format('woff2');
+    }
+
+    :root {
+      --page: #fcfcfc;
+      --frame: #100c20;
+      --stage: #e8e8e8;
+      --ink: #141123;
+      --lilac: #a9a5f3;
+      --indigo: #9898ea;
+      --butter: #f8ec9e;
+      --muted: #5d5b66;
+      --soft: #b7b5c6;
+      --outline: rgba(196, 193, 255, .5);
+      --u: min(calc(100vw / 1440), calc(100dvh / 860));
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: auto;
+      background: var(--page);
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--page);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-weight: 400;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--lilac);
+      outline-offset: 2px;
+    }
+
+    /* ======================================================================
+       SINGLE UNIFIED STAGE (BERANDA / DIVISI / HASIL) - VIEWPORT FIT
+       ====================================================================== */
+    .hero-frame {
+      margin: 10px 14px;
+      height: calc(100dvh - 20px);
+      padding: calc(20 * var(--u)) calc(26 * var(--u)) calc(14 * var(--u));
+      background: var(--frame);
+      border-radius: calc(30 * var(--u));
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: calc(10 * var(--u));
+      overflow: hidden;
+    }
+
+    .hero-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background: var(--stage);
+      border-radius: calc(34 * var(--u));
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stage-view-host {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .stage-view {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      will-change: transform, opacity, filter;
+    }
+
+    .stage-view.is-active {
+      display: block;
+    }
+
+    .stage-view--beranda.is-active {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      align-items: center;
+      gap: calc(30 * var(--u));
+      height: 100%;
+      padding: calc(96 * var(--u)) calc(48 * var(--u)) calc(24 * var(--u));
+    }
+
+    .stage-view--divisi.is-active {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: calc(18 * var(--u));
+      height: 100%;
+      min-height: 0;
+      padding: calc(100 * var(--u)) calc(48 * var(--u)) calc(26 * var(--u));
+    }
+
+    .stage-view--hasil.is-active {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      padding: calc(104 * var(--u)) calc(76 * var(--u)) calc(44 * var(--u));
+    }
+
+    .stage-view--outgoing {
+      display: flex !important;
+      position: absolute !important;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .stage-view--beranda.stage-view--outgoing {
+      display: grid !important;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      align-items: center;
+      gap: calc(30 * var(--u));
+      padding: calc(96 * var(--u)) calc(48 * var(--u)) calc(24 * var(--u));
+    }
+
+    .stage-view--divisi.stage-view--outgoing {
+      flex-direction: column;
+      justify-content: space-between;
+      gap: calc(18 * var(--u));
+      padding: calc(100 * var(--u)) calc(48 * var(--u)) calc(26 * var(--u));
+    }
+
+    .stage-view--hasil.stage-view--outgoing {
+      display: flex !important;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      overflow: hidden;
+      padding: calc(104 * var(--u)) calc(76 * var(--u)) calc(44 * var(--u));
+    }
+
+    .hero-logo-stage {
+      position: relative;
+      margin: 0 auto;
+      width: calc(500 * var(--u));
+      height: calc(500 * var(--u));
+      max-width: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .hero-logo-aura {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(400 * var(--u));
+      height: calc(400 * var(--u));
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(169, 165, 243, 0.24) 0%, rgba(248, 236, 158, 0.16) 46%, transparent 72%);
+      pointer-events: none;
+    }
+
+    .logo-float {
+      position: absolute;
+      background: transparent;
+      border: none;
+      padding: 0;
+      margin: 0;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .logo-float--ti {
+      left: calc(34 * var(--u));
+      top: calc(20 * var(--u));
+      width: calc(215 * var(--u));
+      height: calc(215 * var(--u));
+      z-index: 3;
+      transform: rotate(15deg);
+    }
+
+    .logo-float--kabinet {
+      left: calc(206 * var(--u));
+      top: calc(174 * var(--u));
+      width: calc(256 * var(--u));
+      height: calc(256 * var(--u));
+      z-index: 2;
+      transform: rotate(-15deg);
+    }
+
+    .logo-float img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      filter: drop-shadow(0 calc(16 * var(--u)) calc(26 * var(--u)) rgba(16, 12, 32, 0.14));
+    }
+
+    /* Cut-out tabs (frame color, z-index 5) */
+    .tab-logo {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(250 * var(--u));
+      height: calc(90 * var(--u));
+      background: var(--frame);
+      border-bottom-right-radius: calc(40 * var(--u));
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      padding: 0 calc(20 * var(--u)) calc(6 * var(--u));
+      gap: calc(10 * var(--u));
+      color: #fff;
+      box-shadow: -2px -2px 0 2px var(--frame);
+      cursor: pointer;
+    }
+
+    .logo-mark {
+      width: calc(34 * var(--u));
+      height: calc(34 * var(--u));
+      border-radius: 999px;
+      background: #fff;
+      padding: calc(1.5 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .logo-mark img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .logo-word {
+      font-size: calc(15.5 * var(--u));
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      color: #fff;
+    }
+
+    .tab-right {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: calc(270 * var(--u));
+      height: calc(86 * var(--u));
+      background: var(--frame);
+      border-bottom-left-radius: calc(40 * var(--u));
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 calc(20 * var(--u)) calc(6 * var(--u)) calc(22 * var(--u));
+      box-shadow: 2px -2px 0 2px var(--frame);
+    }
+
+    .pill-portal {
+      height: calc(42 * var(--u));
+      padding: calc(4 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u)) calc(18 * var(--u));
+      border-radius: 999px;
+      border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, .88);
+      background: transparent;
+      color: #fff;
+      font-size: calc(14 * var(--u));
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.2s cubic-bezier(.16, 1, .3, 1), color 0.2s cubic-bezier(.16, 1, .3, 1), border-color 0.2s;
+    }
+
+    .pill-portal:hover {
+      background: var(--lilac);
+      border-color: var(--lilac);
+      color: var(--ink);
+    }
+
+    .pill-portal-circle {
+      width: calc(30 * var(--u));
+      height: calc(30 * var(--u));
+      border-radius: 999px;
+      background: #fff;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.2s cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .pill-portal:hover .pill-portal-circle {
+      transform: translateX(2px);
+    }
+
+    .pill-portal-circle svg {
+      width: calc(14 * var(--u));
+      height: calc(14 * var(--u));
+    }
+
+    /* Four concave fillets (32u radial-gradient) */
+    .fillet {
+      position: absolute;
+      width: calc(32 * var(--u));
+      height: calc(32 * var(--u));
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .fillet-tl-right {
+      top: 0;
+      left: calc(250 * var(--u));
+      background: radial-gradient(circle at 100% 100%, transparent calc(32 * var(--u) - 0.5px), var(--frame) calc(32 * var(--u)));
+    }
+
+    .fillet-tl-bottom {
+      top: calc(90 * var(--u));
+      left: 0;
+      background: radial-gradient(circle at 100% 100%, transparent calc(32 * var(--u) - 0.5px), var(--frame) calc(32 * var(--u)));
+    }
+
+    .fillet-tr-left {
+      top: 0;
+      right: calc(270 * var(--u));
+      background: radial-gradient(circle at 0% 100%, transparent calc(32 * var(--u) - 0.5px), var(--frame) calc(32 * var(--u)));
+    }
+
+    .fillet-tr-bottom {
+      top: calc(86 * var(--u));
+      right: 0;
+      background: radial-gradient(circle at 0% 100%, transparent calc(32 * var(--u) - 0.5px), var(--frame) calc(32 * var(--u)));
+    }
+
+    /* Centered Nav Pill */
+    .nav-pill-wrap {
+      position: absolute;
+      top: calc(20 * var(--u));
+      left: calc(250 * var(--u));
+      right: calc(270 * var(--u));
+      display: flex;
+      justify-content: center;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .nav-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(4 * var(--u));
+      padding: calc(5 * var(--u)) calc(8 * var(--u));
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      background: rgba(232, 232, 232, 0.84);
+      backdrop-filter: blur(8px);
+    }
+
+    .nav-link {
+      font-size: calc(14 * var(--u));
+      font-weight: 500;
+      color: var(--ink);
+      padding: calc(7 * var(--u)) calc(15 * var(--u));
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .nav-link:hover {
+      background: rgba(20, 17, 35, 0.08);
+    }
+
+    .nav-link.is-active {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    /* Hero Content Block (Right side of stage) */
+    .hero-copy {
+      position: relative;
+      z-index: 3;
+    }
+
+    .hero-h1 {
+      margin: 0;
+      font-size: calc(76 * var(--u));
+      font-weight: 400;
+      line-height: calc(88 * var(--u));
+      letter-spacing: -0.05em;
+      color: var(--ink);
+    }
+
+    .hero-h1-line2 {
+      display: flex;
+      align-items: center;
+      gap: calc(16 * var(--u));
+      flex-wrap: nowrap;
+    }
+
+    .layers-icon {
+      width: calc(64 * var(--u));
+      height: calc(64 * var(--u));
+      flex-shrink: 0;
+      display: inline-block;
+      object-fit: contain;
+      transform: translateY(calc(2 * var(--u)));
+    }
+
+    /* Countdown Block & Unique Code Form (When Expired) */
+    .countdown-wrap {
+      margin-top: calc(28 * var(--u));
+    }
+
+    .countdown-status-row {
+      display: flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+      margin-bottom: calc(14 * var(--u));
+      flex-wrap: wrap;
+    }
+
+    .countdown-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: calc(5 * var(--u)) calc(14 * var(--u));
+      border-radius: 999px;
+      font-size: calc(12.5 * var(--u));
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      background: var(--ink);
+      color: #fff;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .countdown-badge.is-open {
+      background: var(--butter);
+      color: var(--ink);
+      border: 1px solid rgba(20, 17, 35, 0.2);
+    }
+
+    .countdown-target-label {
+      font-size: calc(13 * var(--u));
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: none;
+      padding: calc(10 * var(--u)) 0;
+    }
+
+    .countdown-cell {
+      padding: 0 calc(8 * var(--u));
+      border-right: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: calc(6 * var(--u));
+    }
+
+    .countdown-val {
+      font-size: calc(74 * var(--u));
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .countdown-unit {
+      font-size: calc(11 * var(--u));
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .hero-code-panel {
+      display: none;
+      animation: fadeSlideIn 0.36s cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .hero-code-panel.is-visible {
+      display: block;
+    }
+
+    .hero-code-form {
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      padding: calc(6 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(22 * var(--u));
+      border-radius: 999px;
+      background: var(--frame);
+      border: calc(1.5 * var(--u)) solid rgba(20, 17, 35, 0.25);
+      max-width: calc(560 * var(--u));
+      box-shadow: 0 calc(14 * var(--u)) calc(28 * var(--u)) rgba(16, 12, 32, 0.14);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hero-code-form:focus-within {
+      border-color: var(--indigo);
+      box-shadow: 0 calc(16 * var(--u)) calc(32 * var(--u)) rgba(16, 12, 32, 0.2);
+    }
+
+    .hero-code-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: calc(16.5 * var(--u));
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      outline: none;
+    }
+
+    .hero-code-input::placeholder {
+      color: var(--soft);
+      font-weight: 400;
+      letter-spacing: 0;
+      opacity: 0.8;
+    }
+
+    .hero-code-btn {
+      padding: calc(12 * var(--u)) calc(24 * var(--u));
+      border-radius: 999px;
+      border: none;
+      background: var(--lilac);
+      color: var(--ink);
+      font-size: calc(14.5 * var(--u));
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.2s cubic-bezier(.16, 1, .3, 1), transform 0.15s;
+    }
+
+    .hero-code-btn:hover {
+      background: var(--butter);
+    }
+
+    .hero-code-btn:active {
+      transform: scale(0.98);
+    }
+
+    .hero-code-samples {
+      margin-top: calc(12 * var(--u));
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: calc(8 * var(--u));
+      font-size: calc(13 * var(--u));
+      color: var(--muted);
+    }
+
+    .hero-code-error {
+      margin-top: calc(10 * var(--u));
+      font-size: calc(13.5 * var(--u));
+      font-weight: 500;
+      color: #b42318;
+      min-height: calc(18 * var(--u));
+    }
+
+    .hero-desc {
+      margin: calc(22 * var(--u)) 0 0;
+      font-size: calc(20.5 * var(--u));
+      line-height: 1.46;
+      letter-spacing: -0.015em;
+      color: var(--muted);
+      max-width: calc(585 * var(--u));
+    }
+
+    /* ======================================================================
+       STAGE INNER VIEWS: DIVISI & PENGUMUMAN
+       ====================================================================== */
+    .panel-header-top {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-h2 {
+      margin: 0;
+      font-size: calc(48 * var(--u));
+      font-weight: 400;
+      line-height: 1.06;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+    }
+
+    .panel-rule {
+      width: 100%;
+      height: 1px;
+      background: rgba(20, 17, 35, .16);
+      margin: calc(14 * var(--u)) 0;
+    }
+
+    .panel-rule-short {
+      width: calc(548 * var(--u));
+      max-width: 100%;
+      height: 1px;
+      background: rgba(20, 17, 35, .16);
+      margin: calc(12 * var(--u)) 0;
+    }
+
+    .panel-subrow {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: calc(32 * var(--u));
+    }
+
+    .panel-p {
+      margin: 0;
+      font-size: calc(16.5 * var(--u));
+      line-height: 1.46;
+      color: var(--muted);
+      max-width: calc(740 * var(--u));
+    }
+
+    .panel-arrow-link {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+      font-size: calc(15 * var(--u));
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding: calc(10 * var(--u)) calc(18 * var(--u)) calc(10 * var(--u)) calc(20 * var(--u));
+      border-radius: 999px;
+      border: calc(1.5 * var(--u)) solid rgba(20, 17, 35, .36);
+      background: transparent;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+
+    .panel-arrow-link:hover {
+      background: var(--frame);
+      border-color: var(--frame);
+      color: #fff;
+    }
+
+    .panel-arrow-link svg {
+      width: calc(16 * var(--u));
+      height: calc(16 * var(--u));
+    }
+
+    .divisi-vault-shell {
+      background: var(--frame);
+      color: #fff;
+      border-radius: calc(26 * var(--u));
+      padding: calc(26 * var(--u)) 0;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Infinite Linear Marquee */
+    .marquee-viewport {
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      padding: calc(8 * var(--u)) 0;
+    }
+
+    .marquee-track {
+      display: flex;
+      align-items: stretch;
+      gap: calc(22 * var(--u));
+      width: max-content;
+      will-change: transform;
+    }
+
+    .divisi-card {
+      width: calc(325 * var(--u));
+      min-height: calc(230 * var(--u));
+      border: calc(1.5 * var(--u)) solid rgba(255, 255, 255, .5);
+      border-radius: calc(16 * var(--u));
+      padding: calc(22 * var(--u)) calc(24 * var(--u));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: calc(16 * var(--u));
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, .015);
+      transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+    }
+
+    .divisi-card:hover {
+      border-color: var(--butter);
+      background: rgba(248, 236, 158, .06);
+      transform: translateY(calc(-3 * var(--u)));
+    }
+
+    .divisi-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    .divisi-svg {
+      width: calc(38 * var(--u));
+      height: calc(38 * var(--u));
+      color: #eceaf4;
+    }
+
+    .divisi-index {
+      font-size: calc(12.5 * var(--u));
+      color: var(--lilac);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .divisi-name {
+      margin: 0;
+      font-size: calc(22 * var(--u));
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: #fff;
+    }
+
+    .divisi-sub {
+      margin: calc(3 * var(--u)) 0 0;
+      font-size: calc(13.5 * var(--u));
+      font-weight: 500;
+      color: var(--lilac);
+    }
+
+    .divisi-desc {
+      margin: calc(8 * var(--u)) 0 0;
+      font-size: calc(13 * var(--u));
+      line-height: 1.45;
+      color: var(--soft);
+    }
+
+    .panel-header-top {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sample-chip {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--ink);
+      font-size: calc(13 * var(--u));
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .sample-chip:hover {
+      color: var(--indigo);
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ======================================================================
+       STAGE INNER VIEW: HASIL PENGUMUMAN
+       ====================================================================== */
+    .hasil-logo-decor {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .hasil-logo-decor--ti {
+      width: calc(430 * var(--u));
+      height: calc(430 * var(--u));
+      opacity: 0.17;
+    }
+
+    .hasil-logo-decor--kabinet {
+      width: calc(480 * var(--u));
+      height: calc(480 * var(--u));
+      opacity: 0.21;
+    }
+
+    .hasil-logo-decor img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      filter: blur(calc(5.5 * var(--u))) drop-shadow(0 calc(18 * var(--u)) calc(36 * var(--u)) rgba(16, 12, 32, 0.12));
+    }
+
+    .hasil-info {
+      position: relative;
+      z-index: 3;
+      max-width: calc(760 * var(--u));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: calc(14 * var(--u));
+    }
+
+    .hasil-org {
+      margin: 0;
+      font-size: calc(15 * var(--u));
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: #3d3954;
+    }
+
+    .hasil-nama {
+      margin: 0;
+      font-size: calc(52 * var(--u));
+      font-weight: 600;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      color: #0b0818;
+      text-wrap: balance;
+      text-shadow: 0 1px calc(16 * var(--u)) rgba(232, 232, 232, 0.85);
+    }
+
+    .hasil-kode-meta {
+      font-size: calc(15 * var(--u));
+      font-weight: 500;
+      color: #3b3750;
+      font-variant-numeric: tabular-nums;
+      margin-top: calc(-4 * var(--u));
+    }
+
+    .hasil-status-row {
+      display: flex;
+      align-items: center;
+      gap: calc(12 * var(--u));
+      flex-wrap: wrap;
+      margin-top: calc(4 * var(--u));
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: calc(8 * var(--u)) calc(20 * var(--u));
+      border-radius: 999px;
+      font-size: calc(14.5 * var(--u));
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .status-diterima {
+      background: #f5e272;
+      color: #0b0818;
+      border: calc(1.5 * var(--u)) solid rgba(11, 8, 24, 0.42);
+    }
+
+    .status-cadangan {
+      background: #b5b1f7;
+      color: #0b0818;
+      border: calc(1.5 * var(--u)) solid rgba(11, 8, 24, 0.3);
+    }
+
+    .status-belum {
+      background: var(--frame);
+      color: #fff;
+    }
+
+    .hasil-divisi-block {
+      margin-top: calc(4 * var(--u));
+      display: flex;
+      flex-direction: column;
+      gap: calc(4 * var(--u));
+    }
+
+    .hasil-divisi-label {
+      font-size: calc(13.5 * var(--u));
+      font-weight: 600;
+      color: #45415a;
+      letter-spacing: 0.01em;
+    }
+
+    .hasil-divisi-val {
+      margin: 0;
+      font-size: calc(27 * var(--u));
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: #0b0818;
+      text-shadow: 0 1px calc(12 * var(--u)) rgba(232, 232, 232, 0.85);
+    }
+
+    .hasil-catatan {
+      margin: calc(2 * var(--u)) 0 0;
+      font-size: calc(16 * var(--u));
+      font-weight: 450;
+      line-height: 1.62;
+      color: #262238;
+      max-width: calc(640 * var(--u));
+      text-shadow: 0 1px calc(14 * var(--u)) rgba(232, 232, 232, 0.9);
+    }
+
+    .hasil-actions {
+      margin-top: calc(10 * var(--u));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: calc(10 * var(--u));
+    }
+
+    .hasil-download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      padding: calc(11 * var(--u)) calc(22 * var(--u));
+      border-radius: 999px;
+      border: calc(1.5 * var(--u)) solid var(--frame);
+      background: var(--frame);
+      color: #fff;
+      font-size: calc(14 * var(--u));
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.16s, opacity 0.2s;
+    }
+
+    .hasil-download-btn:hover {
+      background: #1f193b;
+    }
+
+    .hasil-download-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .hasil-download-btn svg {
+      width: calc(16 * var(--u));
+      height: calc(16 * var(--u));
+    }
+
+    .hasil-download-error {
+      font-size: calc(12.5 * var(--u));
+      color: #b91c1c;
+      min-height: 0;
+    }
+
+    .hasil-back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+      padding: calc(10 * var(--u)) calc(20 * var(--u));
+      border-radius: 999px;
+      border: calc(1.5 * var(--u)) solid rgba(16, 12, 32, 0.55);
+      background: rgba(252, 252, 252, 0.68);
+      color: #0b0818;
+      font-size: calc(14 * var(--u));
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .hasil-back-btn:hover {
+      background: var(--frame);
+      border-color: var(--frame);
+      color: #fff;
+    }
+
+    .hasil-back-btn svg {
+      width: calc(15 * var(--u));
+      height: calc(15 * var(--u));
+    }
+
+    /* Footer inside unified frame */
+    .vault-footer {
+      margin: 0;
+      padding: calc(4 * var(--u)) calc(12 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(13.5 * var(--u));
+      color: var(--soft);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: calc(18 * var(--u));
+    }
+
+    .footer-links button {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: var(--lilac);
+      font-size: calc(13.5 * var(--u));
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      transition: color 0.18s ease;
+    }
+
+    .footer-links button:hover {
+      color: var(--butter);
+    }
+
+    /* ======================================================================
+       SMALL SCREENS (820px and below)
+       ====================================================================== */
+    @media (max-width: 820px) {
+      .hero-frame {
+        margin: 8px;
+        height: calc(100dvh - 16px);
+        min-height: 0;
+        border-radius: calc(22 * var(--u));
+        padding: calc(10 * var(--u));
+        gap: calc(8 * var(--u));
+      }
+
+      .hero-stage {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        border-radius: calc(20 * var(--u));
+        padding: calc(14 * var(--u));
+        display: flex;
+        flex-direction: column;
+        gap: calc(12 * var(--u));
+      }
+
+      .stage-view-host {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        order: 2;
+      }
+
+      .stage-view {
+        height: auto;
+      }
+
+      .stage-view--beranda.is-active {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 100%;
+        height: auto;
+        padding: calc(4 * var(--u)) 0;
+        gap: calc(12 * var(--u));
+      }
+
+      .stage-view--divisi.is-active {
+        min-height: 100%;
+        height: auto;
+        padding: calc(4 * var(--u)) 0;
+        gap: calc(14 * var(--u));
+      }
+
+      .stage-view--hasil.is-active {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        min-height: 100%;
+        height: auto;
+        overflow: hidden;
+        padding: calc(18 * var(--u)) calc(12 * var(--u)) calc(14 * var(--u));
+        gap: calc(14 * var(--u));
+      }
+
+      .fillet {
+        display: none;
+      }
+
+      .tab-logo {
+        position: static;
+        width: 100%;
+        height: auto;
+        border-radius: calc(14 * var(--u));
+        padding: calc(12 * var(--u)) calc(14 * var(--u));
+        justify-content: space-between;
+        box-shadow: none;
+      }
+
+      .tab-right {
+        position: static;
+        width: 100%;
+        height: auto;
+        border-radius: calc(14 * var(--u));
+        padding: calc(10 * var(--u)) calc(12 * var(--u));
+        justify-content: center;
+        box-shadow: none;
+        order: 3;
+      }
+
+      .nav-pill-wrap {
+        position: static;
+        order: 1;
+        width: 100%;
+      }
+
+      .nav-pill {
+        width: 100%;
+        justify-content: space-between;
+        overflow-x: auto;
+      }
+
+      .nav-link {
+        font-size: calc(12.5 * var(--u));
+        padding: calc(6 * var(--u)) calc(10 * var(--u));
+      }
+
+      .hero-copy {
+        position: static;
+      }
+
+      .hero-h1 {
+        font-size: calc(38 * var(--u));
+        line-height: calc(43 * var(--u));
+      }
+
+      .hero-h1-line2 {
+        gap: calc(10 * var(--u));
+      }
+
+      .layers-icon {
+        width: calc(32 * var(--u));
+        height: calc(32 * var(--u));
+      }
+
+      .countdown-val {
+        font-size: calc(44 * var(--u));
+      }
+
+      .countdown-cell {
+        padding: 0 calc(4 * var(--u));
+      }
+
+      .hero-desc {
+        font-size: calc(15.5 * var(--u));
+      }
+
+      .hero-logo-stage {
+        position: relative;
+        left: auto;
+        top: auto;
+        width: 100%;
+        height: calc(280 * var(--u));
+      }
+
+      .hero-logo-aura {
+        width: calc(240 * var(--u));
+        height: calc(240 * var(--u));
+      }
+
+      .logo-float--ti {
+        left: calc(50% - 144 * var(--u));
+        top: calc(14 * var(--u));
+        width: calc(134 * var(--u));
+        height: calc(134 * var(--u));
+      }
+
+      .logo-float--kabinet {
+        left: calc(50% - 18 * var(--u));
+        top: calc(98 * var(--u));
+        width: calc(158 * var(--u));
+        height: calc(158 * var(--u));
+      }
+
+      .panel-h2 {
+        font-size: calc(34 * var(--u));
+      }
+
+      .panel-subrow {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: calc(18 * var(--u));
+      }
+
+      .panel-p {
+        font-size: calc(15.5 * var(--u));
+      }
+
+      .divisi-vault-shell {
+        border-radius: calc(18 * var(--u));
+        padding: calc(14 * var(--u)) 0;
+        flex: none;
+      }
+
+      .divisi-card {
+        width: calc(272 * var(--u));
+        min-height: calc(195 * var(--u));
+      }
+
+      .hero-code-form {
+        padding: calc(5 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u)) calc(16 * var(--u));
+      }
+
+      .hero-code-input {
+        font-size: calc(14 * var(--u));
+      }
+
+      .hero-code-btn {
+        padding: calc(10 * var(--u)) calc(16 * var(--u));
+        font-size: calc(13 * var(--u));
+      }
+
+      .hasil-logo-decor--ti {
+        width: calc(240 * var(--u));
+        height: calc(240 * var(--u));
+        opacity: 0.14;
+      }
+
+      .hasil-logo-decor--kabinet {
+        width: calc(270 * var(--u));
+        height: calc(270 * var(--u));
+        opacity: 0.18;
+      }
+
+      .hasil-info {
+        align-items: center;
+        padding-right: 0;
+        gap: calc(10 * var(--u));
+      }
+
+      .hasil-org {
+        font-size: calc(13.5 * var(--u));
+      }
+
+      .hasil-nama {
+        font-size: calc(32 * var(--u));
+      }
+
+      .hasil-kode-meta {
+        font-size: calc(13 * var(--u));
+      }
+
+      .hasil-status-row {
+        justify-content: center;
+      }
+
+      .hasil-divisi-val {
+        font-size: calc(20 * var(--u));
+      }
+
+      .hasil-catatan {
+        font-size: calc(13.5 * var(--u));
+      }
+
+      .hasil-actions {
+        align-items: center;
+      }
+
+      .vault-footer {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(8 * var(--u));
+        font-size: calc(11.5 * var(--u));
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ====================================================================
+       UNIFIED SINGLE-COMPONENT PORTAL (BERANDA / DIVISI / PENGUMUMAN)
+       ==================================================================== -->
+  <header class="hero-frame">
+    <div class="hero-stage">
+      <!-- Top-left Logo Tab -->
+      <button type="button" class="tab-logo" data-view-target="beranda" aria-label="HMPS TI UIN SAGA Beranda">
+        <span class="logo-mark" aria-hidden="true">
+          <img
+            src="/assets/aistudio/logoti_ff2eb8f1.png"
+            alt="Logo HMPS TI UIN SAGA"
+            referrerpolicy="no-referrer"
+          />
+        </span>
+        <span class="logo-word">HMPS TI UIN SAGA</span>
+      </button>
+
+      <!-- Top-right Tab -->
+      <div class="tab-right">
+        <a
+          href="https://docs.google.com/forms/d/e/1FAIpQLSeKDGsKnDPtwXToZ_rIoz5gUUhbUyz0QtxmCVRko2DKCZgjBw/viewform?usp=header"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="pill-portal"
+          id="btnOpenPortal"
+        >
+          <span>Form Pendaftaran</span>
+          <span class="pill-portal-circle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"></path>
+              <path d="M13 6l6 6-6 6"></path>
+            </svg>
+          </span>
+        </a>
+      </div>
+
+      <!-- Four Concave Fillets -->
+      <div class="fillet fillet-tl-right" aria-hidden="true"></div>
+      <div class="fillet fillet-tl-bottom" aria-hidden="true"></div>
+      <div class="fillet fillet-tr-left" aria-hidden="true"></div>
+      <div class="fillet fillet-tr-bottom" aria-hidden="true"></div>
+
+      <!-- Centered Nav Pill -->
+      <div class="nav-pill-wrap">
+        <nav class="nav-pill" aria-label="Navigasi utama">
+          <button type="button" class="nav-link is-active" data-view-target="beranda" aria-current="page">Beranda</button>
+          <button type="button" class="nav-link" data-view-target="divisi">Divisi</button>
+        </nav>
+      </div>
+
+      <!-- Morphing Inner Stage Host -->
+      <div class="stage-view-host" id="stageViewHost" data-lenis-prevent>
+        <!-- VIEW 1: BERANDA -->
+        <div class="stage-view stage-view--beranda is-active" data-stage-view="beranda">
+          <!-- Hero Dual-Logo Soft Float Stage -->
+          <div class="hero-logo-stage" id="heroLogoStage">
+            <div class="hero-logo-aura" aria-hidden="true"></div>
+
+            <div class="logo-float logo-float--ti" id="logoFloatTi">
+              <img
+                src="/assets/aistudio/logoti_ff2eb8f1.png"
+                alt="Logo HMPS TI UIN Salatiga"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+
+            <div class="logo-float logo-float--kabinet" id="logoFloatKabinet">
+              <img
+                src="/assets/aistudio/kabinet_2accdc5c.png"
+                alt="Logo Kabinet HMPS TI UIN Salatiga"
+                referrerpolicy="no-referrer"
+              />
+            </div>
+          </div>
+
+          <!-- Right Headline & Live Countdown -->
+          <div class="hero-copy">
+            <h1 class="hero-h1">
+              <span id="heroJudul">Open Recruitment</span>
+              <span class="hero-h1-line2">
+                <img
+                  class="layers-icon"
+                  src="/assets/aistudio/kabinet_2accdc5c.png"
+                  alt="Logo Kabinet HMPS TI UIN SAGA"
+                  referrerpolicy="no-referrer"
+                />
+                <span id="heroJudulKedua">HMPS TI 2027.</span>
+              </span>
+            </h1>
+
+            <div class="countdown-wrap" aria-live="polite">
+              <div class="countdown-status-row">
+                <span class="countdown-badge" id="heroCountdownBadge">Menuju Pengumuman</span>
+                <span class="countdown-target-label" id="heroTargetText"></span>
+              </div>
+
+              <div id="heroCountdownPanel">
+                <div class="countdown-grid" role="timer" aria-label="Hitung mundur pengumuman">
+                  <div class="countdown-cell">
+                    <span class="countdown-val" id="cdDays">00</span>
+                    <span class="countdown-unit">HARI</span>
+                  </div>
+                  <div class="countdown-cell">
+                    <span class="countdown-val" id="cdHours">00</span>
+                    <span class="countdown-unit">JAM</span>
+                  </div>
+                  <div class="countdown-cell">
+                    <span class="countdown-val" id="cdMins">00</span>
+                    <span class="countdown-unit">MENIT</span>
+                  </div>
+                  <div class="countdown-cell">
+                    <span class="countdown-val" id="cdSecs">00</span>
+                    <span class="countdown-unit">DETIK</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hero-code-panel" id="heroCodePanel">
+                <form class="hero-code-form" id="uniqueCodeForm">
+                  <label for="uniqueCodeInput" class="sr-only">Masukkan Kode Unik</label>
+                  <input
+                    type="text"
+                    id="uniqueCodeInput"
+                    class="hero-code-input"
+                    placeholder="Masukkan kode unik peserta (mis. TI27-001)..."
+                    autocomplete="off"
+                  />
+                  <button type="submit" class="hero-code-btn">Cek Hasil</button>
+                </form>
+                <div class="hero-code-error" id="uniqueCodeError" role="alert"></div>
+              </div>
+            </div>
+
+            <p class="hero-desc" id="heroSubJudul">
+              Himpunan Mahasiswa Program Studi Teknologi Informasi Fakultas Sains dan Teknologi Universitas Islam Negeri Salatiga
+            </p>
+          </div>
+        </div>
+
+        <!-- VIEW 2: DIVISI -->
+        <div class="stage-view stage-view--divisi" data-stage-view="divisi" id="divisi">
+          <div class="panel-header-top">
+            <h2 class="panel-h2">Divisi HMPS TI</h2>
+            <div class="panel-rule"></div>
+            <div class="panel-subrow">
+              <p class="panel-p">
+                Lima departemen strategis Himpunan Mahasiswa Program Studi Teknologi Informasi UIN Salatiga yang menggerakkan komunikasi eksternal, penelitian data, media kreatif, pengembangan talenta, dan kewirausahaan organisasi.
+              </p>
+              <button type="button" class="panel-arrow-link" data-view-target="beranda">
+                <span>Kembali ke Beranda</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5"></path>
+                  <path d="M11 18l-6-6 6-6"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="divisi-vault-shell">
+            <div class="marquee-viewport" aria-label="Daftar divisi HMPS TI UIN Salatiga">
+              <div class="marquee-track" id="marqueeTrack">
+                <!-- 5 Core Divisions (Cloned 3x by JS for continuous loop) -->
+                <article class="divisi-card">
+                  <div class="divisi-card-top">
+                    <svg class="divisi-svg" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <circle cx="19" cy="19" r="13" />
+                      <ellipse cx="19" cy="19" rx="6" ry="13" />
+                      <path d="M6 19h26" />
+                    </svg>
+                    <span class="divisi-index">01</span>
+                  </div>
+                  <div>
+                    <h3 class="divisi-name">Humas</h3>
+                    <p class="divisi-sub">Public Image Department</p>
+                    <p class="divisi-desc">Bergerak di bidang komunikasi dan hubungan eksternal untuk membangun citra positif organisasi.</p>
+                  </div>
+                </article>
+
+                <article class="divisi-card">
+                  <div class="divisi-card-top">
+                    <svg class="divisi-svg" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <polygon points="19,5 32,12.5 32,25.5 19,33 6,25.5 6,12.5" />
+                      <path d="M19 5v14m0 0l13-6.5M19 19L6 12.5M19 19v14" />
+                    </svg>
+                    <span class="divisi-index">02</span>
+                  </div>
+                  <div>
+                    <h3 class="divisi-name">RnD</h3>
+                    <p class="divisi-sub">Research and Development</p>
+                    <p class="divisi-desc">Bergerak di bidang penelitian, kajian, dan pengolahan data sebagai dasar kebijakan organisasi.</p>
+                  </div>
+                </article>
+
+                <article class="divisi-card">
+                  <div class="divisi-card-top">
+                    <svg class="divisi-svg" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <rect x="6" y="9" width="26" height="20" rx="5" />
+                      <circle cx="19" cy="19" r="5" />
+                      <circle cx="27" cy="14" r="1.2" fill="currentColor" />
+                    </svg>
+                    <span class="divisi-index">03</span>
+                  </div>
+                  <div>
+                    <h3 class="divisi-name">Medinfo</h3>
+                    <p class="divisi-sub">Visual Communication</p>
+                    <p class="divisi-desc">Bergerak di bidang pengelolaan media dan penyebaran informasi melalui konten kreatif.</p>
+                  </div>
+                </article>
+
+                <article class="divisi-card">
+                  <div class="divisi-card-top">
+                    <svg class="divisi-svg" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <circle cx="19" cy="11" r="4.5" />
+                      <circle cx="10" cy="25" r="4" />
+                      <circle cx="28" cy="25" r="4" />
+                      <path d="M16 14.5L12 21.5M22 14.5L26 21.5M14 25h10" />
+                    </svg>
+                    <span class="divisi-index">04</span>
+                  </div>
+                  <div>
+                    <h3 class="divisi-name">PSDM</h3>
+                    <p class="divisi-sub">Talent Development</p>
+                    <p class="divisi-desc">Bergerak di bidang pengembangan potensi, keterampilan, dan kualitas mahasiswa.</p>
+                  </div>
+                </article>
+
+                <article class="divisi-card">
+                  <div class="divisi-card-top">
+                    <svg class="divisi-svg" viewBox="0 0 38 38" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <path d="M19 5l11 10-11 18L8 15 19 5z" />
+                      <path d="M8 15h22M19 5l4 10-4 18-4-18 4-10z" />
+                    </svg>
+                    <span class="divisi-index">05</span>
+                  </div>
+                  <div>
+                    <h3 class="divisi-name">Ecotif</h3>
+                    <p class="divisi-sub">Creative Economy Department</p>
+                    <p class="divisi-desc">Bergerak di bidang ekonomi dan kewirausahaan organisasi.</p>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: HASIL PENGUMUMAN (MUNCUL SAAT KODE UNIK VALID DIKIRIM) -->
+        <div class="stage-view stage-view--hasil" data-stage-view="hasil" id="hasilPengumuman">
+          <div class="hasil-logo-decor hasil-logo-decor--ti" id="hasilLogoTi" aria-hidden="true">
+            <img
+              src="/assets/aistudio/logoti_ff2eb8f1.png"
+              alt=""
+              referrerpolicy="no-referrer"
+            />
+          </div>
+
+          <div class="hasil-logo-decor hasil-logo-decor--kabinet" id="hasilLogoKabinet" aria-hidden="true">
+            <img
+              src="/assets/aistudio/kabinet_2accdc5c.png"
+              alt="Logo Kabinet HMPS TI UIN Salatiga"
+              referrerpolicy="no-referrer"
+            />
+          </div>
+
+          <div class="hasil-info">
+            <p class="hasil-org">Open Recruitment HMPS TI UIN Salatiga 2027</p>
+            <h2 class="hasil-nama" id="hasilNama">-</h2>
+            <div class="hasil-kode-meta" id="hasilMeta">-</div>
+
+            <div class="hasil-status-row">
+              <span class="status-badge" id="hasilStatusBadge">-</span>
+            </div>
+
+            <div class="hasil-divisi-block">
+              <span class="hasil-divisi-label" id="hasilDivisiLabel">Divisi yang Terpilih</span>
+              <p class="hasil-divisi-val" id="hasilDivisiVal">-</p>
+            </div>
+
+            <p class="hasil-catatan" id="hasilCatatan"></p>
+
+            <div class="hasil-actions">
+              <button type="button" class="hasil-download-btn" id="btnDownloadSurat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span id="btnDownloadSuratLabel">Download Surat Pemberitahuan</span>
+              </button>
+
+              <button type="button" class="hasil-back-btn" id="btnBackToCode">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5"></path>
+                  <path d="M11 18l-6-6 6-6"></path>
+                </svg>
+                <span>Cek Kode Unik Lain</span>
+              </button>
+
+              <div class="hasil-download-error" id="hasilDownloadError" role="alert"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="vault-footer">
+      <span>HMPS TI UIN Salatiga — Open Recruitment 2027</span>
+      <div class="footer-links">
+        <button type="button" data-view-target="beranda">Beranda</button>
+        <button type="button" data-view-target="divisi">Divisi</button>
+      </div>
+    </footer>
+  </header>
+
+  <!-- Lenis 1.1.13 UMD -->
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+
+  <script type="module">
+    import { subscribePortalSettings, fetchCandidateByCode } from '/src/firebase.ts';
+    import { downloadSuratPemberitahuan } from '/src/suratPemberitahuan.ts';
+
+    (function () {
+      'use strict';
+
+      /* ====================================================================
+         1. LAYOUT UNIT (--u) & MOTION STATE
+         ==================================================================== */
+      let motionEnabled = true;
+
+      function syncUnit() {
+        const w = document.documentElement.clientWidth || window.innerWidth;
+        const h = document.documentElement.clientHeight || window.innerHeight;
+        const u = w <= 820
+          ? Math.min(w / 390, Math.max(h / 780, 0.72), 1.35)
+          : Math.min(w / 1440, h / 860);
+        document.documentElement.style.setProperty('--u', u + 'px');
+        return u;
+      }
+
+      let currentU = syncUnit();
+      window.addEventListener('resize', () => {
+        currentU = syncUnit();
+        if (typeof marqueeRebuild === 'function') marqueeRebuild();
+      });
+
+      /* ====================================================================
+         2. FIRESTORE STATE & FALLBACK SEED DATA
+         ==================================================================== */
+
+      const SEED_CANDIDATES = [
+        {
+          nim: '2027001',
+          kodeUnik: 'TI27-001',
+          nama: 'Nadia Putri Pratiwi',
+          divisi: 'RnD',
+          foto: '',
+          wawancara: 92,
+          teknis: 94,
+          komitmen: 90,
+          status: 'DITERIMA',
+          catatan: 'Selamat! Kamu dinyatakan lolos dan bergabung di Research and Development (RnD) HMPS TI UIN Salatiga. Harap hadir pada rapat perdana kepengurusan pekan depan.'
+        },
+        {
+          nim: '2027002',
+          kodeUnik: 'TI27-002',
+          nama: 'Raka Pratama Wijaya',
+          divisi: 'Medinfo',
+          foto: '',
+          wawancara: 88,
+          teknis: 91,
+          komitmen: 86,
+          status: 'DITERIMA',
+          catatan: 'Selamat bergabung di Visual Communication (Medinfo) HMPS TI UIN Salatiga. Portofolio desain editorial dan konten kreatifmu sangat relevan dengan program kerja periode ini.'
+        },
+        {
+          nim: '2027003',
+          kodeUnik: 'TI27-003',
+          nama: 'Fajar Ramadhan Hakim',
+          divisi: 'PSDM',
+          foto: '',
+          wawancara: 81,
+          teknis: 76,
+          komitmen: 84,
+          status: 'CADANGAN',
+          catatan: 'Kamu masuk dalam daftar cadangan Talent Development (PSDM). Panitia akan menghubungi melalui kontak terdaftar apabila kuota penyesuaian dibuka.'
+        },
+        {
+          nim: '2027004',
+          kodeUnik: 'TI27-004',
+          nama: 'Siti Aisyah Kartika',
+          divisi: 'Ecotif',
+          foto: '',
+          wawancara: 68,
+          teknis: 65,
+          komitmen: 70,
+          status: 'BELUM LOLOS',
+          catatan: 'Terima kasih telah berpartisipasi dalam Open Recruitment HMPS TI UIN Salatiga. Jangan berkecil hati, terus kembangkan potensimu dan nantikan kepanitiaan terbuka berikutnya.'
+        },
+        {
+          nim: '2027005',
+          kodeUnik: 'TI27-005',
+          nama: 'Dimas Bagaskara',
+          divisi: 'Humas',
+          foto: '',
+          wawancara: 89,
+          teknis: 85,
+          komitmen: 93,
+          status: 'DITERIMA',
+          catatan: 'Selamat! Kemampuan komunikasi publik dan relasi eksternalmu terpilih untuk memperkuat Public Image Department (Humas) HMPS TI UIN Salatiga.'
+        },
+        {
+          nim: '2027006',
+          kodeUnik: 'TI27-006',
+          nama: 'Clarissa Aurelia Tan',
+          divisi: 'PSDM',
+          foto: '',
+          wawancara: 90,
+          teknis: 88,
+          komitmen: 92,
+          status: 'DITERIMA',
+          catatan: 'Selamat bergabung di Talent Development (PSDM). Semangat kepemimpinan dan pengembangan potensi mahasiswa yang kamu bawa siap memperkuat himpunan.'
+        },
+        {
+          nim: '2027007',
+          kodeUnik: 'TI27-007',
+          nama: 'Bagus Setiawan Putra',
+          divisi: 'RnD',
+          foto: '',
+          wawancara: 79,
+          teknis: 82,
+          komitmen: 77,
+          status: 'CADANGAN',
+          catatan: 'Kamu tercatat sebagai kandidat cadangan Research and Development (RnD). Pantau informasi lanjutan dari tim penilai dalam 3x24 jam.'
+        },
+        {
+          nim: '2027008',
+          kodeUnik: 'TI27-008',
+          nama: 'Meilani Kusuma Dewi',
+          divisi: 'Ecotif',
+          foto: '',
+          wawancara: 87,
+          teknis: 90,
+          komitmen: 88,
+          status: 'DITERIMA',
+          catatan: 'Selamat! Gagasan kewirausahaan kreatifmu terpilih untuk memperkuat Creative Economy Department (Ecotif) HMPS TI UIN Salatiga.'
+        }
+      ];
+
+      function defaultTargetISO() {
+        const d = new Date(Date.now() + (3 * 86400 + 14 * 3600 + 27 * 60) * 1000);
+        return d.toISOString();
+      }
+
+      const candidates = SEED_CANDIDATES.slice();
+      const settings = {
+        judul: 'Open Recruitment',
+        judulKedua: 'HMPS TI 2027.',
+        subJudul: 'Himpunan Mahasiswa Program Studi Teknologi Informasi Fakultas Sains dan Teknologi Universitas Islam Negeri Salatiga',
+        targetISO: defaultTargetISO(),
+        linkPendaftaran: 'https://docs.google.com/forms/d/e/1FAIpQLSeKDGsKnDPtwXToZ_rIoz5gUUhbUyz0QtxmCVRko2DKCZgjBw/viewform?usp=header'
+      };
+
+      const elHeroJudul = document.getElementById('heroJudul');
+      const elHeroJudulKedua = document.getElementById('heroJudulKedua');
+      const elHeroSubJudul = document.getElementById('heroSubJudul');
+      const elBtnOpenPortal = document.getElementById('btnOpenPortal');
+
+      function applyPortalSettings(remote) {
+        if (!remote) return;
+        if (remote.judul) {
+          settings.judul = remote.judul;
+          if (elHeroJudul) elHeroJudul.textContent = remote.judul;
+        }
+        if (remote.judulKedua !== undefined) {
+          settings.judulKedua = remote.judulKedua;
+          if (elHeroJudulKedua) elHeroJudulKedua.textContent = remote.judulKedua;
+        }
+        if (remote.subJudul) {
+          settings.subJudul = remote.subJudul;
+          if (elHeroSubJudul) elHeroSubJudul.textContent = remote.subJudul;
+        }
+        if (remote.waktuPengumuman) {
+          settings.targetISO = remote.waktuPengumuman;
+        }
+        if (remote.linkPendaftaran) {
+          settings.linkPendaftaran = remote.linkPendaftaran;
+          if (elBtnOpenPortal) elBtnOpenPortal.setAttribute('href', remote.linkPendaftaran);
+        }
+        updateCountdownUI();
+      }
+
+      try {
+        subscribePortalSettings(applyPortalSettings);
+      } catch (err) {
+        console.error(err);
+      }
+
+      /* ====================================================================
+         3. LIVE COUNTDOWN & AUTOMATIC UNIQUE-CODE FORM TRANSITION
+         ==================================================================== */
+      const elDays = document.getElementById('cdDays');
+      const elHours = document.getElementById('cdHours');
+      const elMins = document.getElementById('cdMins');
+      const elSecs = document.getElementById('cdSecs');
+      const elHeroBadge = document.getElementById('heroCountdownBadge');
+      const elHeroTargetText = document.getElementById('heroTargetText');
+      const elHeroCountdownPanel = document.getElementById('heroCountdownPanel');
+      const elHeroCodePanel = document.getElementById('heroCodePanel');
+      const elUniqueCodeInput = document.getElementById('uniqueCodeInput');
+      const elUniqueCodeError = document.getElementById('uniqueCodeError');
+
+      function pad2(n) {
+        return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+      }
+
+      function getRemainingMs() {
+        const target = new Date(settings.targetISO).getTime();
+        if (Number.isNaN(target)) return 0;
+        return Math.max(0, target - Date.now());
+      }
+
+      function isAnnouncementOpen() {
+        return getRemainingMs() <= 0;
+      }
+
+      function formatTargetReadable(iso) {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        }) + ' WIB';
+      }
+
+      let activeResultCandidate = null;
+      let lastOpenState = null;
+
+      function updateCountdownUI() {
+        const ms = getRemainingMs();
+        const open = isAnnouncementOpen();
+        const totalSecs = Math.floor(ms / 1000);
+        const days = Math.floor(totalSecs / 86400);
+        const hours = Math.floor((totalSecs % 86400) / 3600);
+        const mins = Math.floor((totalSecs % 3600) / 60);
+        const secs = totalSecs % 60;
+
+        elDays.textContent = pad2(days);
+        elHours.textContent = pad2(hours);
+        elMins.textContent = pad2(mins);
+        elSecs.textContent = pad2(secs);
+
+        if (open) {
+          elHeroBadge.textContent = 'Pengumuman Dibuka';
+          elHeroBadge.classList.add('is-open');
+          elHeroTargetText.textContent = 'Masukkan kode unik peserta';
+        } else {
+          elHeroBadge.textContent = 'Menuju Pengumuman';
+          elHeroBadge.classList.remove('is-open');
+          elHeroTargetText.textContent = formatTargetReadable(settings.targetISO);
+        }
+
+        if (lastOpenState !== open) {
+          lastOpenState = open;
+          if (elHeroCountdownPanel) elHeroCountdownPanel.style.display = open ? 'none' : 'block';
+          if (elHeroCodePanel) elHeroCodePanel.classList.toggle('is-visible', open);
+          if (!open && currentStageView === 'hasil') {
+            switchStageView('beranda');
+          }
+        }
+      }
+
+      /* ====================================================================
+         4. UNIQUE CODE LOOKUP -> RESULT VIEW (#hasilPengumuman)
+         ==================================================================== */
+      function statusBadgeClass(status) {
+        if (status === 'DITERIMA') return 'status-diterima';
+        if (status === 'CADANGAN') return 'status-cadangan';
+        return 'status-belum';
+      }
+
+      function statusReadable(status) {
+        if (status === 'DITERIMA') return 'LOLOS SELEKSI';
+        if (status === 'CADANGAN') return 'CADANGAN';
+        return 'BELUM LOLOS';
+      }
+
+      const DIVISION_LABELS = {
+        Humas: 'Humas — Public Image Department',
+        RnD: 'RnD — Research and Development',
+        Medinfo: 'Medinfo — Visual Communication',
+        PSDM: 'PSDM — Talent Development',
+        Ecotif: 'Ecotif — Creative Economy Department'
+      };
+
+      const elHasilLogoTi = document.getElementById('hasilLogoTi');
+      const elHasilLogoKabinet = document.getElementById('hasilLogoKabinet');
+      const elHasilNama = document.getElementById('hasilNama');
+      const elHasilMeta = document.getElementById('hasilMeta');
+      const elHasilStatusBadge = document.getElementById('hasilStatusBadge');
+      const elHasilDivisiLabel = document.getElementById('hasilDivisiLabel');
+      const elHasilDivisiVal = document.getElementById('hasilDivisiVal');
+      const elHasilCatatan = document.getElementById('hasilCatatan');
+
+      function randomBetween(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function placeRandomLogo(el, box) {
+        if (!el) return;
+        el.style.top = box.top !== undefined ? `calc(${box.top.toFixed(1)} * var(--u))` : 'auto';
+        el.style.right = box.right !== undefined ? `calc(${box.right.toFixed(1)} * var(--u))` : 'auto';
+        el.style.bottom = box.bottom !== undefined ? `calc(${box.bottom.toFixed(1)} * var(--u))` : 'auto';
+        el.style.left = box.left !== undefined ? `calc(${box.left.toFixed(1)} * var(--u))` : 'auto';
+        el.style.transform = `rotate(${box.deg.toFixed(1)}deg) scale(${box.scale.toFixed(2)})`;
+      }
+
+      function randomizeHasilLogos() {
+        const layouts = [
+          {
+            ti: { top: randomBetween(-70, -25), right: randomBetween(180, 290), deg: randomBetween(-26, -12), scale: randomBetween(0.95, 1.15) },
+            kabinet: { bottom: randomBetween(-75, -20), right: randomBetween(-60, 25), deg: randomBetween(12, 26), scale: randomBetween(0.98, 1.18) }
+          },
+          {
+            ti: { bottom: randomBetween(-80, -30), left: randomBetween(-75, -20), deg: randomBetween(14, 28), scale: randomBetween(0.95, 1.14) },
+            kabinet: { top: randomBetween(-55, 15), right: randomBetween(-55, 30), deg: randomBetween(-24, -12), scale: randomBetween(1.0, 1.18) }
+          },
+          {
+            ti: { top: randomBetween(-65, -15), left: randomBetween(-70, -10), deg: randomBetween(-25, -11), scale: randomBetween(0.92, 1.12) },
+            kabinet: { bottom: randomBetween(-65, 5), right: randomBetween(-40, 80), deg: randomBetween(14, 25), scale: randomBetween(0.96, 1.16) }
+          },
+          {
+            ti: { bottom: randomBetween(-70, -15), right: randomBetween(140, 260), deg: randomBetween(12, 24), scale: randomBetween(0.95, 1.16) },
+            kabinet: { top: randomBetween(-45, 25), right: randomBetween(-70, -15), deg: randomBetween(-28, -14), scale: randomBetween(0.98, 1.15) }
+          },
+          {
+            ti: { top: randomBetween(60, 160), right: randomBetween(-85, -25), deg: randomBetween(-22, -10), scale: randomBetween(1.0, 1.18) },
+            kabinet: { bottom: randomBetween(-80, -30), left: randomBetween(-65, 15), deg: randomBetween(15, 27), scale: randomBetween(0.94, 1.12) }
+          }
+        ];
+
+        const chosen = layouts[Math.floor(Math.random() * layouts.length)];
+        placeRandomLogo(elHasilLogoTi, chosen.ti);
+        placeRandomLogo(elHasilLogoKabinet, chosen.kabinet);
+      }
+
+      randomizeHasilLogos();
+
+      function renderHasilCandidate(c) {
+        if (!c) return;
+        activeResultCandidate = c;
+        randomizeHasilLogos();
+        const divisiLabel = DIVISION_LABELS[c.divisi] || c.divisi;
+
+        elHasilNama.textContent = c.nama;
+        elHasilMeta.textContent = `Kode Unik: ${c.kodeUnik || '-'} · NIM ${c.nim}`;
+        elHasilStatusBadge.className = `status-badge ${statusBadgeClass(c.status)}`;
+        elHasilStatusBadge.textContent = statusReadable(c.status);
+
+        if (c.status === 'BELUM LOLOS') {
+          elHasilDivisiLabel.textContent = 'Pilihan Divisi';
+          elHasilDivisiVal.textContent = divisiLabel;
+        } else {
+          elHasilDivisiLabel.textContent = 'Divisi yang Terpilih';
+          elHasilDivisiVal.textContent = divisiLabel;
+        }
+
+        elHasilCatatan.textContent = c.catatan || '';
+      }
+
+      async function handleUniqueCodeSubmit(rawQuery) {
+        const q = (rawQuery || '').trim();
+        if (!isAnnouncementOpen()) {
+          elUniqueCodeError.textContent = 'Pengumuman belum dibuka.';
+          return;
+        }
+
+        if (!q) {
+          elUniqueCodeError.textContent = 'Silakan masukkan kode unik terlebih dahulu.';
+          if (elUniqueCodeInput) elUniqueCodeInput.focus();
+          return;
+        }
+
+        elUniqueCodeError.textContent = '';
+
+        let found = null;
+        try {
+          found = await fetchCandidateByCode(q);
+        } catch (err) {
+          console.error(err);
+        }
+
+        if (!found) {
+          const lower = q.toLowerCase();
+          found = candidates.find(c =>
+            (c.kodeUnik && c.kodeUnik.toLowerCase() === lower) ||
+            c.nim.toLowerCase() === lower
+          ) || null;
+        }
+
+        if (!found) {
+          elUniqueCodeError.textContent = `Kode unik "${q}" tidak ditemukan. Periksa kembali kode Anda.`;
+          return;
+        }
+
+        elUniqueCodeError.textContent = '';
+        renderHasilCandidate(found);
+        switchStageView('hasil');
+      }
+
+      document.getElementById('uniqueCodeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleUniqueCodeSubmit(elUniqueCodeInput.value);
+      });
+
+      const elBtnDownloadSurat = document.getElementById('btnDownloadSurat');
+      const elBtnDownloadSuratLabel = document.getElementById('btnDownloadSuratLabel');
+      const elHasilDownloadError = document.getElementById('hasilDownloadError');
+
+      if (elBtnDownloadSurat) {
+        elBtnDownloadSurat.addEventListener('click', async () => {
+          if (!activeResultCandidate) return;
+          if (elHasilDownloadError) elHasilDownloadError.textContent = '';
+          elBtnDownloadSurat.disabled = true;
+          if (elBtnDownloadSuratLabel) elBtnDownloadSuratLabel.textContent = 'Menyiapkan Surat...';
+          try {
+            await downloadSuratPemberitahuan(activeResultCandidate);
+          } catch (err) {
+            console.error(err);
+            if (elHasilDownloadError) {
+              elHasilDownloadError.textContent = 'Gagal membuat file surat pemberitahuan. Silakan coba lagi.';
+            }
+          } finally {
+            elBtnDownloadSurat.disabled = false;
+            if (elBtnDownloadSuratLabel) elBtnDownloadSuratLabel.textContent = 'Download Surat Pemberitahuan';
+          }
+        });
+      }
+
+      document.getElementById('btnBackToCode').addEventListener('click', () => {
+        switchStageView('beranda');
+        setTimeout(() => {
+          if (elUniqueCodeInput && isAnnouncementOpen()) {
+            elUniqueCodeInput.focus({ preventScroll: true });
+          }
+        }, 420);
+      });
+
+      /* ====================================================================
+         5. LENIS 1.1.13 SMOOTH SCROLL & UNIFIED STAGE MORPH NAVIGATION
+         ==================================================================== */
+      const lenis = typeof window.Lenis === 'function'
+        ? new window.Lenis({ lerp: 0.067, smoothWheel: true })
+        : null;
+
+      const stageViewHost = document.getElementById('stageViewHost');
+      const stageViews = {
+        beranda: document.querySelector('[data-stage-view="beranda"]'),
+        divisi: document.querySelector('[data-stage-view="divisi"]'),
+        hasil: document.querySelector('[data-stage-view="hasil"]')
+      };
+      const VIEW_ORDER = ['beranda', 'divisi', 'hasil'];
+      let currentStageView = 'beranda';
+
+      function switchStageView(nextKey) {
+        if (!stageViewHost || !stageViews[nextKey]) return;
+
+        if (nextKey === currentStageView) return;
+
+        const prevKey = currentStageView;
+        const prevEl = stageViews[prevKey];
+        const nextEl = stageViews[nextKey];
+        const dir = VIEW_ORDER.indexOf(nextKey) >= VIEW_ORDER.indexOf(prevKey) ? 1 : -1;
+
+        currentStageView = nextKey;
+
+        // Update navbar active state (Beranda stays active for both beranda and hasil)
+        const navHighlightKey = nextKey === 'hasil' ? 'beranda' : nextKey;
+        document.querySelectorAll('.nav-link[data-view-target]').forEach(btn => {
+          const isMatch = btn.getAttribute('data-view-target') === navHighlightKey;
+          btn.classList.toggle('is-active', isMatch);
+          if (isMatch) btn.setAttribute('aria-current', 'page');
+          else btn.removeAttribute('aria-current');
+        });
+
+        stageViewHost.querySelectorAll('.stage-view--outgoing').forEach(el => el.remove());
+
+        const ghost = prevEl.cloneNode(true);
+        ghost.removeAttribute('id');
+        ghost.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        ghost.classList.remove('is-active');
+        ghost.classList.add('stage-view--outgoing');
+        ghost.setAttribute('aria-hidden', 'true');
+        stageViewHost.appendChild(ghost);
+
+        prevEl.classList.remove('is-active');
+        nextEl.classList.add('is-active');
+
+        if (ghost.animate) {
+          const outAnim = ghost.animate(
+            [
+              { opacity: 1, transform: 'scale(1) translateY(0px)', filter: 'blur(0px)' },
+              { opacity: 0, transform: `scale(0.965) translateY(${-12 * dir}px)`, filter: 'blur(12px)' }
+            ],
+            { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+          );
+          outAnim.onfinish = () => ghost.remove();
+        } else {
+          ghost.remove();
+        }
+
+        if (nextEl.animate) {
+          nextEl.animate(
+            [
+              { opacity: 0, transform: `scale(1.025) translateY(${14 * dir}px)`, filter: 'blur(12px)' },
+              { opacity: 1, transform: 'scale(1) translateY(0px)', filter: 'blur(0px)' }
+            ],
+            { duration: 580, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+          );
+        }
+
+        if (stageViewHost.scrollTop > 0) {
+          stageViewHost.scrollTop = 0;
+        }
+
+        if (nextKey === 'divisi' && typeof marqueeRebuild === 'function') {
+          marqueeRebuild();
+        }
+      }
+
+      document.querySelectorAll('[data-view-target]').forEach(el => {
+        el.addEventListener('click', (e) => {
+          e.preventDefault();
+          const targetView = el.getAttribute('data-view-target');
+          if (targetView) switchStageView(targetView);
+        });
+      });
+
+      /* ====================================================================
+         6. INFINITE LINEAR MARQUEE (3x CLONE, 90u px/s)
+         ==================================================================== */
+      const marqueeTrack = document.getElementById('marqueeTrack');
+      const baseCardsHtml = marqueeTrack ? marqueeTrack.innerHTML : '';
+      if (marqueeTrack) {
+        marqueeTrack.innerHTML = baseCardsHtml + baseCardsHtml + baseCardsHtml;
+      }
+
+      let marqueeOffset = 0;
+      let marqueeLoopWidth = 0;
+
+      function marqueeRebuild() {
+        if (!marqueeTrack) return;
+        const cards = marqueeTrack.querySelectorAll('.divisi-card');
+        if (cards.length < 10) return;
+        const span = cards[5].offsetLeft - cards[0].offsetLeft;
+        if (span > 0) marqueeLoopWidth = span;
+      }
+
+      marqueeRebuild();
+
+      /* ====================================================================
+         7. DUAL-LOGO SOFT VERTICAL FLOAT (LOGO TI 15deg & LOGO KABINET -15deg)
+         ==================================================================== */
+      const logoFloatTi = document.getElementById('logoFloatTi');
+      const logoFloatKabinet = document.getElementById('logoFloatKabinet');
+      let floatPhase = 0;
+
+      function updateDualLogoMotion(dt) {
+        if (!logoFloatTi || !logoFloatKabinet) return;
+
+        if (motionEnabled) {
+          floatPhase += dt * 1.45;
+        }
+
+        const isMobile = (document.documentElement.clientWidth || window.innerWidth) <= 820;
+        const ampTi = (isMobile ? 7 : 12) * currentU;
+        const ampKabinet = (isMobile ? 8 : 14) * currentU;
+
+        const yTi = motionEnabled ? Math.sin(floatPhase) * ampTi : 0;
+        const yKabinet = motionEnabled ? Math.sin(floatPhase + 1.35) * ampKabinet : 0;
+
+        logoFloatTi.style.transform = `translate3d(0, ${yTi.toFixed(2)}px, 0) rotate(15deg)`;
+        logoFloatKabinet.style.transform = `translate3d(0, ${yKabinet.toFixed(2)}px, 0) rotate(-15deg)`;
+      }
+
+      updateDualLogoMotion(0);
+
+      /* ====================================================================
+         8. SINGLE REQUESTANIMATIONFRAME LOOP (LENIS + MARQUEE + LOGO FLOAT)
+         ==================================================================== */
+      let lastTime = performance.now();
+      let lastCountdownSec = -1;
+
+      function raf(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+
+        if (lenis) lenis.raf(now);
+
+        if (motionEnabled && marqueeLoopWidth > 0 && currentStageView === 'divisi') {
+          marqueeOffset += 90 * currentU * dt;
+          if (marqueeOffset >= marqueeLoopWidth) {
+            marqueeOffset -= marqueeLoopWidth;
+          }
+          marqueeTrack.style.transform = `translate3d(${-marqueeOffset}px, 0, 0)`;
+        }
+
+        updateDualLogoMotion(dt);
+
+        const secBucket = Math.floor(now / 250);
+        if (secBucket !== lastCountdownSec) {
+          lastCountdownSec = secBucket;
+          updateCountdownUI();
+        }
+
+        requestAnimationFrame(raf);
+      }
+
+      updateCountdownUI();
+      requestAnimationFrame(raf);
+    })();
+  </script>
+</body>
+</html>
