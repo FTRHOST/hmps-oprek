@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   Database,
+  Download,
   ExternalLink,
   ListOrdered,
   LogOut,
@@ -59,6 +60,19 @@ import {
 } from './firebase';
 
 type AdminTab = 'config' | 'candidates' | 'judges' | 'antrean' | 'admins';
+
+function escapeCsvField(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  // Cegah CSV formula injection saat file dibuka di spreadsheet.
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
 
 function initialAdminTab(): AdminTab {
   if (typeof window === 'undefined') return 'config';
@@ -1068,6 +1082,112 @@ export default function MiminApp() {
     return { total: candidates.length, diterima, cadangan, belum };
   }, [candidates]);
 
+  function handleExportCandidatesCsv() {
+    setCandidatesNotice(null);
+    if (filteredCandidates.length === 0) {
+      setCandidatesNotice({ type: 'err', text: 'Tidak ada data peserta untuk diekspor.' });
+      return;
+    }
+
+    const judgeIds = Array.from(
+      new Set(
+        filteredCandidates.flatMap((c) => Object.keys(c.assessments || {}))
+      )
+    ).sort();
+    const headers = [
+      'Kode Unik',
+      'NIM',
+      'Nama',
+      'Divisi',
+      'Status',
+      'Email',
+      'No HP',
+      'Tempat Tanggal Lahir',
+      'Angkatan',
+      'Alamat Domisili',
+      'Motivasi',
+      'Divisi Alternatif',
+      'Alasan Divisi',
+      'CV',
+      'Surat Kesanggupan',
+      'KTM/KHS',
+      'Portofolio',
+      'Foto Formal',
+      'Bukti Follow',
+      'Catatan',
+      'Foto',
+      'Total Skor',
+      'Rata-rata Skor',
+      'Jumlah Penilai',
+      ...judgeIds.flatMap((id) => [`Skor ${id}`, `Catatan ${id}`]),
+    ];
+
+    const lines = [
+      headers.map(escapeCsvField).join(','),
+      ...filteredCandidates.map((c) => {
+        const assessments = c.assessments || {};
+        const entries = Object.entries(assessments);
+        const sum = entries.reduce((acc, [, a]) => acc + Number(a?.score || 0), 0);
+        const count = entries.length;
+        const average = count > 0 ? (Math.round((sum / count) * 10) / 10).toFixed(1) : '';
+        const values: unknown[] = [
+          c.kodeUnik,
+          c.nim,
+          c.nama,
+          c.divisi,
+          c.status,
+          c.email || '',
+          c.noHp || '',
+          c.tempatTanggalLahir || '',
+          c.angkatan || '',
+          c.alamatDomisili || '',
+          c.motivasi || '',
+          c.divisiAlternatif || '',
+          c.alasanDivisi || '',
+          c.cv || '',
+          c.suratKesanggupan || '',
+          c.ktmKhs || '',
+          c.portofolio || '',
+          c.fotoFormal || '',
+          c.buktiFollow || '',
+          c.catatan || '',
+          c.foto || '',
+          c.totalScore ?? sum,
+          average,
+          count,
+          ...judgeIds.flatMap((id) => [
+            assessments[id]?.score ?? '',
+            assessments[id]?.notes || '',
+          ]),
+        ];
+        return values.map(escapeCsvField).join(',');
+      }),
+    ];
+
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
+      now.getHours()
+    )}${pad(now.getMinutes())}`;
+    const hasFilter =
+      Boolean(searchQuery.trim()) || filterDivisi !== 'ALL' || filterStatus !== 'ALL';
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `data-peserta-hmps-ti-${stamp}${hasFilter ? '-terfilter' : ''}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setCandidatesNotice({
+      type: 'ok',
+      text: `Berhasil mengekspor ${filteredCandidates.length} peserta ke file CSV.`,
+    });
+  }
+
   /* ========================================================================
      RENDER: AUTH LOADING / LOGIN / ACCESS DENIED GATES
      ======================================================================== */
@@ -1608,6 +1728,17 @@ export default function MiminApp() {
                   >
                     <Users className="w-3.5 h-3.5" />
                     <span>{csvImporting ? 'Mengimport CSV...' : 'Import CSV Pendaftar'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportCandidatesCsv}
+                    disabled={filteredCandidates.length === 0}
+                    title="Ekspor peserta yang sedang ditampilkan (mengikuti pencarian dan filter) ke CSV"
+                    className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV Peserta</span>
                   </button>
 
                   <button
