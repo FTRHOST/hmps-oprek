@@ -674,7 +674,7 @@ export default function MiminApp() {
   }, [authReady, isPrimaryAdmin, activeTab, loadAdminsRegistry]);
 
   useEffect(() => {
-    if (authReady && isAdmin && activeTab === 'judges') {
+    if (authReady && isAdmin && (activeTab === 'candidates' || activeTab === 'judges')) {
       void loadJudgesRegistry();
     }
   }, [authReady, isAdmin, activeTab, loadJudgesRegistry]);
@@ -1195,6 +1195,31 @@ export default function MiminApp() {
       ),
     [candidates, selectedKodeUniks]
   );
+
+  const judgeNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const j of judges) {
+      map.set(j.id, j.name || j.username || j.id);
+    }
+    return map;
+  }, [judges]);
+
+  const judgeScoredCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of candidates) {
+      for (const judgeId of Object.keys(c.assessments || {})) {
+        counts.set(judgeId, (counts.get(judgeId) || 0) + 1);
+      }
+    }
+    return counts;
+  }, [candidates]);
+
+  function getJudgeDisplayName(judgeId: string): string {
+    return (
+      judgeNameById.get(judgeId) ||
+      (judgeId.startsWith('judge_') ? judgeId.slice('judge_'.length) : judgeId)
+    );
+  }
 
   function handleExportCandidatesCsv() {
     setCandidatesNotice(null);
@@ -2206,17 +2231,53 @@ export default function MiminApp() {
                                 {statusDisplayLabel(c.status)}
                               </span>
                             </td>
-                            <td className="py-2.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums text-slate-600">
+                            <td className="py-2.5 px-4 align-top">
                               {(() => {
                                 const assessments = c.assessments || {};
-                                const count = Object.keys(assessments).length;
-                                if (count === 0) return <span className="text-slate-400">Belum dinilai</span>;
-                                const total = Object.values(assessments).reduce(
-                                  (sum, a) => sum + Number(a?.score || 0),
+                                const entries = Object.entries(assessments);
+                                if (entries.length === 0) {
+                                  return (
+                                    <span className="text-xs font-mono tabular-nums text-slate-400">
+                                      Belum dinilai
+                                    </span>
+                                  );
+                                }
+                                const total = entries.reduce(
+                                  (sum, [, a]) => sum + Number(a?.score || 0),
                                   0
                                 );
-                                const avg = Math.round((total / count) * 10) / 10;
-                                return `${avg}/10 (${count} penilai)`;
+                                const avg = Math.round((total / entries.length) * 10) / 10;
+                                return (
+                                  <div className="space-y-1">
+                                    <div className="text-xs font-mono tabular-nums font-semibold text-slate-700 whitespace-nowrap">
+                                      {avg}/10 ({entries.length} penilai)
+                                    </div>
+                                    <ul className="space-y-0.5">
+                                      {entries.map(([judgeId, assessment]) => (
+                                        <li
+                                          key={judgeId}
+                                          className="text-[11px] leading-tight text-slate-500"
+                                        >
+                                          <span className="font-medium text-slate-700">
+                                            {getJudgeDisplayName(judgeId)}
+                                          </span>
+                                          {': '}
+                                          <span className="font-mono font-semibold tabular-nums text-[#100c20]">
+                                            {assessment?.score ?? 0}
+                                          </span>
+                                          {assessment?.notes ? (
+                                            <span
+                                              className="block max-w-[220px] truncate text-slate-400"
+                                              title={assessment.notes}
+                                            >
+                                              “{assessment.notes}”
+                                            </span>
+                                          ) : null}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                );
                               })()}
                             </td>
                             <td className="py-2.5 px-4 text-right whitespace-nowrap">
@@ -2424,6 +2485,13 @@ export default function MiminApp() {
                             <p className="font-medium text-[#100c20]">{j.name || j.username}</p>
                             <p className="font-mono text-xs text-slate-500 truncate">
                               @{j.username} · {j.id}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">
+                              Sudah menilai{' '}
+                              <strong className="text-[#100c20]">
+                                {judgeScoredCounts.get(j.id) || 0}
+                              </strong>{' '}
+                              peserta
                             </p>
                             {!j.hasPassword && (
                               <p className="text-[11px] text-amber-700 mt-0.5">
