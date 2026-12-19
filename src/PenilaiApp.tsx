@@ -30,6 +30,18 @@ const LIMITS = {
   NOTES_MAX: 500,
 };
 
+// Samakan label divisi alternatif dari form/CSV (mis. "Talent Development (PSDM)")
+// dengan nama divisi baku yang dipakai filter.
+function normalizeDivisionLabel(value: string): string {
+  const l = (value || '').toLowerCase();
+  if (l.includes('humas') || l.includes('public image')) return 'Humas';
+  if (l.includes('rnd') || l.includes('research')) return 'RnD';
+  if (l.includes('medinfo') || l.includes('visual')) return 'Medinfo';
+  if (l.includes('psdm') || l.includes('talent')) return 'PSDM';
+  if (l.includes('ecotif') || l.includes('creative')) return 'Ecotif';
+  return '';
+}
+
 function extractReadableError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   if (raw.includes('auth/admin-restricted-operation')) {
@@ -75,6 +87,7 @@ export default function PenilaiApp() {
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDivisi, setFilterDivisi] = useState<string>('ALL');
+  const [filterDivisiAlternatif, setFilterDivisiAlternatif] = useState<string>('ALL');
 
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [scoreInput, setScoreInput] = useState('');
@@ -178,6 +191,12 @@ export default function PenilaiApp() {
     const q = searchQuery.trim().toLowerCase();
     return candidates.filter((c) => {
       if (filterDivisi !== 'ALL' && c.divisi !== filterDivisi) return false;
+      if (
+        filterDivisiAlternatif !== 'ALL' &&
+        normalizeDivisionLabel(c.divisiAlternatif || '') !== filterDivisiAlternatif
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.nama.toLowerCase().includes(q) ||
@@ -186,7 +205,7 @@ export default function PenilaiApp() {
         (c.divisi || '').toLowerCase().includes(q)
       );
     });
-  }, [candidates, searchQuery, filterDivisi]);
+  }, [candidates, searchQuery, filterDivisi, filterDivisiAlternatif]);
 
   const selectedCandidate = useMemo(
     () => (selectedCode ? candidates.find((c) => c.kodeUnik === selectedCode) || null : null),
@@ -435,6 +454,19 @@ export default function PenilaiApp() {
               className="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:border-[#100c20] focus:outline-none"
             >
               <option value="ALL">Semua Divisi</option>
+              {DIVISIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter Divisi Alternatif"
+              value={filterDivisiAlternatif}
+              onChange={(e) => setFilterDivisiAlternatif(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:border-[#100c20] focus:outline-none"
+            >
+              <option value="ALL">Semua Divisi Alternatif</option>
               {DIVISIONS.map((d) => (
                 <option key={d} value={d}>
                   {d}
