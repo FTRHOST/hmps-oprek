@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   createJudgeSession,
+  DIVISIONS,
   getActiveJudgeSession,
   getJudgeProfile,
   listAllCandidates,
@@ -73,6 +74,7 @@ export default function PenilaiApp() {
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterDivisi, setFilterDivisi] = useState<string>('ALL');
 
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [scoreInput, setScoreInput] = useState('');
@@ -174,15 +176,17 @@ export default function PenilaiApp() {
 
   const filteredCandidates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return candidates;
-    return candidates.filter(
-      (c) =>
+    return candidates.filter((c) => {
+      if (filterDivisi !== 'ALL' && c.divisi !== filterDivisi) return false;
+      if (!q) return true;
+      return (
         c.nama.toLowerCase().includes(q) ||
         c.nim.toLowerCase().includes(q) ||
         c.kodeUnik.toLowerCase().includes(q) ||
         (c.divisi || '').toLowerCase().includes(q)
-    );
-  }, [candidates, searchQuery]);
+      );
+    });
+  }, [candidates, searchQuery, filterDivisi]);
 
   const selectedCandidate = useMemo(
     () => (selectedCode ? candidates.find((c) => c.kodeUnik === selectedCode) || null : null),
@@ -424,6 +428,19 @@ export default function PenilaiApp() {
                 className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 text-sm text-[#100c20] focus:border-[#100c20] focus:outline-none"
               />
             </div>
+            <select
+              aria-label="Filter Divisi"
+              value={filterDivisi}
+              onChange={(e) => setFilterDivisi(e.target.value)}
+              className="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:border-[#100c20] focus:outline-none"
+            >
+              <option value="ALL">Semua Divisi</option>
+              {DIVISIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => void loadCandidates()}
@@ -446,7 +463,7 @@ export default function PenilaiApp() {
               <p className="text-sm font-medium text-[#100c20]">
                 {candidates.length === 0
                   ? 'Belum ada data peserta yang dapat dinilai'
-                  : 'Tidak ada peserta yang cocok dengan pencarian'}
+                  : 'Tidak ada peserta yang cocok dengan pencarian atau filter divisi'}
               </p>
             </div>
           ) : (
