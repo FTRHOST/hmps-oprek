@@ -2095,6 +2095,7 @@ export default function MiminApp() {
                           <th className="py-2.5 px-4">NIM</th>
                           <th className="py-2.5 px-4">Nama Peserta</th>
                           <th className="py-2.5 px-4">Divisi</th>
+                          <th className="py-2.5 px-4">Divisi Alternatif</th>
                           <th className="py-2.5 px-4">Status</th>
                           <th className="py-2.5 px-4">Skor Penilai</th>
                           <th className="py-2.5 px-4 text-right">Aksi</th>
@@ -2122,6 +2123,13 @@ export default function MiminApp() {
                             </td>
                             <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
                               {c.divisi}
+                            </td>
+                            <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                              {c.divisiAlternatif ? (
+                                c.divisiAlternatif
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
                             </td>
                             <td className="py-2.5 px-4 text-xs whitespace-nowrap">
                               <span className={statusTextClass(c.status)}>
