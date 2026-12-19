@@ -71,6 +71,17 @@ const DIVISI_ALTERNATIF_SUGGESTIONS = [
   'Ecotif (Creative Economy Department)',
 ];
 
+// Samakan label divisi alternatif dari form/CSV dengan nama divisi baku.
+function normalizeDivisionLabel(value: string): string {
+  const l = (value || '').toLowerCase();
+  if (l.includes('humas') || l.includes('public image')) return 'Humas';
+  if (l.includes('rnd') || l.includes('research')) return 'RnD';
+  if (l.includes('medinfo') || l.includes('visual')) return 'Medinfo';
+  if (l.includes('psdm') || l.includes('talent')) return 'PSDM';
+  if (l.includes('ecotif') || l.includes('creative')) return 'Ecotif';
+  return '';
+}
+
 function escapeCsvField(value: unknown): string {
   if (value === null || value === undefined) return '';
   let text = String(value);
@@ -269,6 +280,7 @@ export default function MiminApp() {
   const [candidates, setCandidates] = useState<CandidateData[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDivisi, setFilterDivisi] = useState<string>('ALL');
+  const [filterDivisiAlternatif, setFilterDivisiAlternatif] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [candidatesNotice, setCandidatesNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null
@@ -1143,6 +1155,12 @@ export default function MiminApp() {
     const q = searchQuery.trim().toLowerCase();
     return candidates.filter((c) => {
       if (filterDivisi !== 'ALL' && c.divisi !== filterDivisi) return false;
+      if (
+        filterDivisiAlternatif !== 'ALL' &&
+        normalizeDivisionLabel(c.divisiAlternatif || '') !== filterDivisiAlternatif
+      ) {
+        return false;
+      }
       if (filterStatus !== 'ALL' && c.status !== filterStatus) return false;
       if (!q) return true;
       return (
@@ -1151,7 +1169,7 @@ export default function MiminApp() {
         c.nama.toLowerCase().includes(q)
       );
     });
-  }, [candidates, searchQuery, filterDivisi, filterStatus]);
+  }, [candidates, searchQuery, filterDivisi, filterDivisiAlternatif, filterStatus]);
 
   const candidateStats = useMemo(() => {
     let diterima = 0;
@@ -1270,7 +1288,10 @@ export default function MiminApp() {
       now.getHours()
     )}${pad(now.getMinutes())}`;
     const hasFilter =
-      Boolean(searchQuery.trim()) || filterDivisi !== 'ALL' || filterStatus !== 'ALL';
+      Boolean(searchQuery.trim()) ||
+      filterDivisi !== 'ALL' ||
+      filterDivisiAlternatif !== 'ALL' ||
+      filterStatus !== 'ALL';
     const link = document.createElement('a');
     link.href = url;
     link.download = `data-peserta-hmps-ti-${stamp}${hasFilter ? '-terfilter' : ''}.csv`;
@@ -2067,6 +2088,20 @@ export default function MiminApp() {
                     className="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:border-[#100c20] focus:outline-none"
                   >
                     <option value="ALL">Semua Divisi</option>
+                    {DIVISIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter Divisi Alternatif"
+                    value={filterDivisiAlternatif}
+                    onChange={(e) => setFilterDivisiAlternatif(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white focus:border-[#100c20] focus:outline-none"
+                  >
+                    <option value="ALL">Semua Divisi Alternatif</option>
                     {DIVISIONS.map((d) => (
                       <option key={d} value={d}>
                         {d}
