@@ -63,6 +63,14 @@ import {
 
 type AdminTab = 'config' | 'candidates' | 'judges' | 'antrean' | 'admins';
 
+const DIVISI_ALTERNATIF_SUGGESTIONS = [
+  'Humas (Public Image Department)',
+  'RnD (Research and Development)',
+  'Medinfo (Visual Communication)',
+  'PSDM (Talent Development)',
+  'Ecotif (Creative Economy Department)',
+];
+
 function escapeCsvField(value: unknown): string {
   if (value === null || value === undefined) return '';
   let text = String(value);
@@ -492,6 +500,7 @@ export default function MiminApp() {
   const [formNim, setFormNim] = useState('');
   const [formNama, setFormNama] = useState('');
   const [formDivisi, setFormDivisi] = useState<DivisionName>('Humas');
+  const [formDivisiAlternatif, setFormDivisiAlternatif] = useState('');
   const [formStatus, setFormStatus] = useState<CandidateStatus>('DITERIMA');
   const [formFoto, setFormFoto] = useState('');
   const [formCatatan, setFormCatatan] = useState('');
@@ -782,6 +791,7 @@ export default function MiminApp() {
     setFormNim('');
     setFormNama('');
     setFormDivisi('Humas');
+    setFormDivisiAlternatif('');
     setFormStatus('DITERIMA');
     setFormFoto('');
     setFormCatatan('');
@@ -795,6 +805,7 @@ export default function MiminApp() {
     setFormNim(c.nim);
     setFormNama(c.nama);
     setFormDivisi((DIVISIONS.includes(c.divisi as DivisionName) ? c.divisi : 'Humas') as DivisionName);
+    setFormDivisiAlternatif(c.divisiAlternatif || '');
     setFormStatus(
       (CANDIDATE_STATUSES.includes(c.status as CandidateStatus)
         ? c.status
@@ -829,12 +840,36 @@ export default function MiminApp() {
 
     setFormSaving(true);
     try {
+      const existing =
+        editorMode === 'edit'
+          ? candidates.find((c) => c.kodeUnik === kode) || null
+          : null;
+
       await saveCandidate(
         {
+          // Pertahankan data profil lain saat edit agar tidak ikut terhapus.
+          ...(existing
+            ? {
+                email: existing.email,
+                noHp: existing.noHp,
+                tempatTanggalLahir: existing.tempatTanggalLahir,
+                angkatan: existing.angkatan,
+                alamatDomisili: existing.alamatDomisili,
+                motivasi: existing.motivasi,
+                alasanDivisi: existing.alasanDivisi,
+                cv: existing.cv,
+                suratKesanggupan: existing.suratKesanggupan,
+                ktmKhs: existing.ktmKhs,
+                portofolio: existing.portofolio,
+                fotoFormal: existing.fotoFormal,
+                buktiFollow: existing.buktiFollow,
+              }
+            : {}),
           kodeUnik: kode,
           nim,
           nama,
           divisi: formDivisi,
+          divisiAlternatif: formDivisiAlternatif.trim(),
           status: formStatus,
           foto: formFoto.trim(),
           catatan: formCatatan.trim(),
@@ -2832,6 +2867,33 @@ export default function MiminApp() {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="candDivisiAlternatif"
+                  className="block text-xs font-semibold text-slate-700 mb-1"
+                >
+                  Divisi Alternatif (Opsional)
+                </label>
+                <input
+                  id="candDivisiAlternatif"
+                  type="text"
+                  list="candDivisiAlternatifOptions"
+                  maxLength={200}
+                  value={formDivisiAlternatif}
+                  onChange={(e) => setFormDivisiAlternatif(e.target.value)}
+                  placeholder="Contoh: Talent Development (PSDM)"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:border-[#100c20] focus:outline-none"
+                />
+                <datalist id="candDivisiAlternatifOptions">
+                  {DIVISI_ALTERNATIF_SUGGESTIONS.map((d) => (
+                    <option key={d} value={d} />
+                  ))}
+                </datalist>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Pilihan divisi alternatif yang diisi peserta. Kosongkan jika tidak ada.
+                </p>
               </div>
 
               <div>
