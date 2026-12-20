@@ -1771,7 +1771,7 @@
               <span class="status-badge" id="hasilStatusBadge">-</span>
             </div>
 
-            <div class="hasil-divisi-block">
+            <div class="hasil-divisi-block" id="hasilDivisiBlock">
               <span class="hasil-divisi-label" id="hasilDivisiLabel">Divisi yang Terpilih</span>
               <p class="hasil-divisi-val" id="hasilDivisiVal">-</p>
             </div>
@@ -2106,6 +2106,7 @@
       const elHasilNama = document.getElementById('hasilNama');
       const elHasilMeta = document.getElementById('hasilMeta');
       const elHasilStatusBadge = document.getElementById('hasilStatusBadge');
+      const elHasilDivisiBlock = document.getElementById('hasilDivisiBlock');
       const elHasilDivisiLabel = document.getElementById('hasilDivisiLabel');
       const elHasilDivisiVal = document.getElementById('hasilDivisiVal');
       const elHasilCatatan = document.getElementById('hasilCatatan');
@@ -2168,16 +2169,17 @@
         const nama = (c.nama || '').trim() || '-';
         if (c.status === 'DITERIMA') {
           if (elHasilOrg) elHasilOrg.textContent = 'SELAMAT! ANDA DINYATAKAN LULUS SELEKSI';
+          if (elHasilDivisiBlock) elHasilDivisiBlock.style.display = '';
           elHasilDivisiLabel.textContent = 'Divisi yang Terpilih';
           elHasilDivisiVal.textContent = divisiLabel;
           elHasilCatatan.textContent = `Selamat kepada ${nama} yang telah resmi dinyatakan lolos seleksi dan terpilih menjadi bagian dari kepengurusan Himpunan Mahasiswa Program Studi Teknologi Informasi (HMPS TI) UIN Salatiga Periode 2027!`;
         } else if (c.status === 'BELUM LOLOS') {
           if (elHasilOrg) elHasilOrg.textContent = 'MOHON MAAF, ANDA DINYATAKAN TIDAK LULUS SELEKSI';
-          elHasilDivisiLabel.textContent = 'Pilihan Divisi';
-          elHasilDivisiVal.textContent = divisiLabel;
+          if (elHasilDivisiBlock) elHasilDivisiBlock.style.display = 'none';
           elHasilCatatan.textContent = `Terima kasih banyak atas antusiasme, waktu, dan usaha terbaik yang telah ${nama} berikan selama mengikuti rangkaian seleksi pengurus Himpunan Mahasiswa Program Studi Teknologi Informasi (HMPS TI) UIN Salatiga Periode 2027. Meski kali ini belum berkesempatan bergabung dalam kepengurusan, hasil ini bukanlah akhir dari perjalanan melainkan bagian dari proses bertumbuh yang berharga. Jangan pernah berkecil hati, masih ada kesempatan di next periode, SEMANGATT!`;
         } else {
           if (elHasilOrg) elHasilOrg.textContent = 'Open Recruitment HMPS TI UIN Salatiga 2027';
+          if (elHasilDivisiBlock) elHasilDivisiBlock.style.display = '';
           elHasilDivisiLabel.textContent = 'Divisi yang Terpilih';
           elHasilDivisiVal.textContent = divisiLabel;
           elHasilCatatan.textContent = c.catatan || '';
