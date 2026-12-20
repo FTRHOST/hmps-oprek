@@ -180,9 +180,9 @@ export const DIRTY_DOZEN_CASES = [
   {
     id: 22,
     target: '/accepted_board/current',
-    op: 'write',
+    op: 'get',
     auth: null,
-    payload: { entries: [{ nama: 'Fake', nim: '000', divisi: 'Humas' }], updatedAt: '2026-12-20T00:00:00Z' },
+    payload: null,
     expected: 'PERMISSION_DENIED'
   },
   {
@@ -195,18 +195,18 @@ export const DIRTY_DOZEN_CASES = [
   },
   {
     id: 24,
-    target: '/accepted_board/current',
+    target: '/accepted_board_sessions/anon1',
     op: 'create',
-    auth: { uid: 'admin', token: { email: 'fathironmy4@gmail.com', email_verified: true } },
-    payload: { entries: [{ nama: 'Budi', nim: '123', divisi: 'Humas', kodeUnik: 'SECRET' }], updatedAt: '2026-12-20T00:00:00Z' },
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { passwordHash: 'wrong-hash-value-0000', createdAt: '2026-12-20T00:00:00Z' },
     expected: 'PERMISSION_DENIED'
   },
   {
     id: 25,
-    target: '/accepted_board/current',
-    op: 'update',
+    target: '/accepted_board_sessions/other-uid',
+    op: 'get',
     auth: { uid: 'anon1', isAnonymous: true },
-    payload: { entries: [], updatedAt: '2026-12-20T00:00:00Z' },
+    payload: null,
     expected: 'PERMISSION_DENIED'
   }
 ];

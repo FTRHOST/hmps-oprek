@@ -31,10 +31,11 @@
    - Admin antrean login di `/antrean` lewat Firebase Anonymous Auth dan membuat `/queue_admin_sessions/{uid}`; rules memverifikasi `passwordHash` dan `username` terhadap dokumen `/queue_admin/account`.
    - `/queue_state/current` boleh dibaca publik untuk ditampilkan di halaman `/antrean`, tetapi hanya dapat ditulis oleh pemegang sesi admin antrean atau admin, dengan validasi ukuran daftar dan field yang ketat.
    - Halaman `/antrean` tidak memuat tautan ke console admin maupun portal penilai.
-8. **Public Accepted Board (`/accepted_board/current`)**:
-   - Dokumen tunggal `/accepted_board/current` boleh dibaca publik (`allow get`) untuk menampilkan tabel peserta diterima per divisi di route `/keterima`, sementara `allow list` ditutup.
-   - Setiap entri hanya memuat `{ nama, nim, divisi }` tanpa `kodeUnik`, `email`, `noHp`, alamat, berkas, maupun skor penilaian (isolasi PII ketat).
-   - Hanya admin terverifikasi (`isVerifiedUser()` + `isAdmin()`) yang boleh membuat, memperbarui, atau menghapus `/accepted_board/current` dengan batas maksimal 300 entri dan `updatedAt == request.time`.
+8. **Protected Accepted Board (`/keterima`, `/accepted_board_sessions/{sessionUid}`)**:
+   - Halaman `/keterima` tidak bersifat publik dan tidak ditampilkan di navigasi portal utama.
+   - Akses hanya dibuka setelah pengguna membuat sesi di `/accepted_board_sessions/{uid}` dengan Firebase Anonymous Auth dan hash PBKDF2-SHA256 yang cocok dengan hash password khusus di rules (tanpa menyimpan password plaintext), atau secara otomatis bagi sesi aktif admin (`isAdmin()`), penilai (`hasJudgeSession()`), dan admin antrean (`hasQueueAdminSession()`).
+   - Pemegang sesi `/keterima` hanya mendapat akses baca (`allow list`) pada `/candidates` tanpa izin mengubah, menambah, atau menghapus data.
+   - Koleksi lama `/accepted_board/{boardId}` ditutup untuk seluruh akses publik (`allow read, create, update: if false`).
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (Expected: `PERMISSION_DENIED`)
 1. Unauthenticated `setDoc` on `/portal_settings/config` updating `linkPendaftaran` to a phishing URL.

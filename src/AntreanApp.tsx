@@ -534,9 +534,6 @@ export default function AntreanApp() {
               <span className="nav-link is-active" aria-current="page">
                 Antrean
               </span>
-              <a href="/keterima" className="nav-link">
-                Keterima
-              </a>
             </nav>
           </div>
 
@@ -618,7 +615,6 @@ export default function AntreanApp() {
                 <span>{soundReady ? 'Suara Aktif' : 'Aktifkan Suara'}</span>
               </button>
               <a href="/">Beranda</a>
-              <a href="/keterima">Keterima</a>
             </div>
           </footer>
         </div>

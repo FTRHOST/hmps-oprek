@@ -1099,124 +1099,90 @@ export async function saveQueueState(
 }
 
 /* ==========================================================================
-   PUBLIC ACCEPTED BOARD (/keterima) — projection without kodeUnik or PII
+   PROTECTED ACCEPTED BOARD SESSION (/keterima) — PBKDF2-SHA256 gate
    ========================================================================== */
 
-export interface AcceptedEntry {
-  nama: string;
-  nim: string;
-  divisi: DivisionName;
-}
+const KETERIMA_PBKDF2_ITERATIONS = 120_000;
+const KETERIMA_SALT = 'hmps-ti-keterima:v1';
 
-export interface AcceptedBoardData {
-  entries: AcceptedEntry[];
-  updatedAt?: string;
-}
-
-const VALID_DIVISION_SET = new Set<string>(DIVISIONS);
-
-function parseAcceptedEntry(raw: unknown): AcceptedEntry | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const data = raw as Record<string, unknown>;
-  const nama = typeof data.nama === 'string' ? data.nama.trim().slice(0, CANDIDATE_LIMITS.NAMA_MAX) : '';
-  const nim = typeof data.nim === 'string' ? data.nim.trim().slice(0, CANDIDATE_LIMITS.NIM_MAX) : '';
-  const divisiRaw = typeof data.divisi === 'string' ? data.divisi.trim() : '';
-  if (!nama || !VALID_DIVISION_SET.has(divisiRaw)) return null;
-  return {
-    nama,
-    nim,
-    divisi: divisiRaw as DivisionName,
-  };
-}
-
-export function buildAcceptedEntriesFromCandidates(candidates: CandidateData[]): AcceptedEntry[] {
-  return candidates
-    .filter((c) => c.status === 'DITERIMA')
-    .map((c) =>
-      parseAcceptedEntry({
-        nama: c.nama,
-        nim: c.nim,
-        divisi: c.divisi,
-      })
-    )
-    .filter((entry): entry is AcceptedEntry => entry !== null)
-    .sort((a, b) => {
-      const divCmp = a.divisi.localeCompare(b.divisi, 'id');
-      if (divCmp !== 0) return divCmp;
-      return a.nama.localeCompare(b.nama, 'id', { sensitivity: 'base' });
-    })
-    .slice(0, 300);
-}
-
-export function subscribeAcceptedBoard(
-  onChange: (board: AcceptedBoardData) => void,
-  onError?: (message: string) => void
-): Unsubscribe {
-  const ref = doc(db, 'accepted_board', 'current');
-  return onSnapshot(
-    ref,
-    (snap) => {
-      if (!snap.exists()) {
-        onChange({ entries: [] });
-        return;
-      }
-      const data = (snap.data() || {}) as Record<string, unknown>;
-      const rawEntries = Array.isArray(data.entries) ? data.entries : [];
-      const entries = rawEntries
-        .map(parseAcceptedEntry)
-        .filter((item): item is AcceptedEntry => item !== null)
-        .slice(0, 300);
-      const updatedAt = parseTimestampOrString(data.updatedAt);
-      onChange({ entries, updatedAt });
-    },
-    (error) => {
-      if (onError) onError(extractQueueErrorMessage(error));
-    }
+async function hashKeterimaPassword(password: string): Promise<string> {
+  const cleanPass = password.trim();
+  if (!cleanPass) {
+    throw new Error('Password wajib diisi.');
+  }
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    throw new Error(
+      'Browser ini tidak mendukung Web Crypto. Buka halaman ini melalui HTTPS atau localhost.'
+    );
+  }
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(cleanPass),
+    'PBKDF2',
+    false,
+    ['deriveBits']
   );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: encoder.encode(KETERIMA_SALT),
+      iterations: KETERIMA_PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    keyMaterial,
+    256
+  );
+  return Array.from(new Uint8Array(bits))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
 }
 
-export async function getAcceptedBoardOnce(): Promise<{
-  exists: boolean;
-  data: AcceptedBoardData;
-}> {
-  const docPath = 'accepted_board/current';
-  try {
-    const snap = await getDoc(doc(db, 'accepted_board', 'current'));
-    if (!snap.exists()) {
-      return { exists: false, data: { entries: [] } };
-    }
-    const raw = (snap.data() || {}) as Record<string, unknown>;
-    const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
-    const entries = rawEntries
-      .map(parseAcceptedEntry)
-      .filter((item): item is AcceptedEntry => item !== null)
-      .slice(0, 300);
-    return {
-      exists: true,
-      data: {
-        entries,
-        updatedAt: parseTimestampOrString(raw.updatedAt),
-      },
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, docPath);
+export async function signInAcceptedBoardAnonymously(): Promise<User> {
+  if (auth.currentUser) {
+    if (auth.currentUser.isAnonymous) return auth.currentUser;
+    throw new Error(
+      'Sesi Google admin sedang aktif di browser ini. Keluar dari console admin terlebih dahulu atau gunakan jendela privat untuk membuka /keterima.'
+    );
   }
+  const result = await signInAnonymously(auth);
+  return result.user;
 }
 
-export async function syncAcceptedBoardFromCandidates(
-  candidates?: CandidateData[]
-): Promise<{ count: number }> {
-  const source = candidates ?? (await listAllCandidates(300));
-  const entries = buildAcceptedEntriesFromCandidates(source);
+export async function createAcceptedBoardSession(password: string): Promise<void> {
+  const passwordHash = await hashKeterimaPassword(password);
+  const user = await signInAcceptedBoardAnonymously();
   try {
-    await setDoc(doc(db, 'accepted_board', 'current'), {
-      entries,
-      updatedAt: serverTimestamp(),
+    await setDoc(doc(db, 'accepted_board_sessions', user.uid), {
+      passwordHash,
+      createdAt: serverTimestamp(),
     });
-    return { count: entries.length };
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'accepted_board/current');
+    handleFirestoreError(error, OperationType.WRITE, `accepted_board_sessions/${user.uid}`);
   }
+}
+
+export async function getActiveAcceptedBoardSession(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user || !user.isAnonymous) return false;
+  try {
+    const snap = await getDoc(doc(db, 'accepted_board_sessions', user.uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
+export async function signOutAcceptedBoard(): Promise<void> {
+  const user = auth.currentUser;
+  if (user && user.isAnonymous) {
+    try {
+      await deleteDoc(doc(db, 'accepted_board_sessions', user.uid));
+    } catch {
+      // Sesi lokal tetap dihapus walaupun dokumen sudah tidak ada.
+    }
+  }
+  await signOut(auth);
 }
 
 export async function seedSampleCandidates(samples: CandidateInput[]): Promise<number> {

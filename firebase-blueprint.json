@@ -397,55 +397,24 @@
         "updatedAt"
       ]
     },
-    "AcceptedEntry": {
-      "title": "AcceptedEntry",
-      "description": "Data publik peserta yang diterima untuk ditampilkan di halaman /keterima (tanpa kodeUnik atau PII kontak).",
+    "AcceptedBoardSession": {
+      "title": "AcceptedBoardSession",
+      "description": "Sesi akses khusus halaman /keterima, terikat pada UID Firebase anonim. Dibuat hanya jika hash PBKDF2-SHA256 cocok.",
       "type": "object",
       "properties": {
-        "nama": {
+        "passwordHash": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 120
+          "minLength": 16,
+          "maxLength": 200
         },
-        "nim": {
-          "type": "string",
-          "maxLength": 32
-        },
-        "divisi": {
-          "type": "string",
-          "enum": [
-            "Humas",
-            "RnD",
-            "Medinfo",
-            "PSDM",
-            "Ecotif"
-          ]
-        }
-      },
-      "required": [
-        "nama",
-        "nim",
-        "divisi"
-      ]
-    },
-    "AcceptedBoard": {
-      "title": "AcceptedBoard",
-      "description": "Daftar publik peserta diterima per divisi yang dibaca oleh siapa saja di route /keterima.",
-      "type": "object",
-      "properties": {
-        "entries": {
-          "type": "array",
-          "maxItems": 300,
-          "items": { "$ref": "#/entities/AcceptedEntry" }
-        },
-        "updatedAt": {
+        "createdAt": {
           "type": "string",
           "format": "date-time"
         }
       },
       "required": [
-        "entries",
-        "updatedAt"
+        "passwordHash",
+        "createdAt"
       ]
     }
   },
@@ -498,11 +467,11 @@
       },
       "description": "Status giliran screening yang dibaca publik di /antrean dan hanya boleh diubah admin antrean atau admin."
     },
-    "/accepted_board/current": {
+    "/accepted_board_sessions/{sessionUid}": {
       "schema": {
-        "$ref": "#/entities/AcceptedBoard"
+        "$ref": "#/entities/AcceptedBoardSession"
       },
-      "description": "Daftar publik peserta diterima (nama, nim, divisi) untuk tabel /keterima; hanya boleh ditulis admin terverifikasi."
+      "description": "Sesi login password khusus untuk mengakses halaman privat /keterima (read-only pada data peserta)."
     }
   }
 }
