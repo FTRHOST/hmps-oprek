@@ -20,6 +20,8 @@ function miminRoutePlugin(): Plugin {
       req.url = `/penilai/index.html${query}`;
     } else if (pathname === '/antrean' || pathname === '/antrean/') {
       req.url = `/antrean/index.html${query}`;
+    } else if (pathname === '/keterima' || pathname === '/keterima/') {
+      req.url = `/keterima/index.html${query}`;
     }
     next();
   };
@@ -67,6 +69,7 @@ export default defineConfig(() => {
           mimin: path.resolve(__dirname, 'mimin/index.html'),
           penilai: path.resolve(__dirname, 'penilai/index.html'),
           antrean: path.resolve(__dirname, 'antrean/index.html'),
+          keterima: path.resolve(__dirname, 'keterima/index.html'),
         },
       },
     },

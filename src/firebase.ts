@@ -1098,6 +1098,127 @@ export async function saveQueueState(
   }
 }
 
+/* ==========================================================================
+   PUBLIC ACCEPTED BOARD (/keterima) — projection without kodeUnik or PII
+   ========================================================================== */
+
+export interface AcceptedEntry {
+  nama: string;
+  nim: string;
+  divisi: DivisionName;
+}
+
+export interface AcceptedBoardData {
+  entries: AcceptedEntry[];
+  updatedAt?: string;
+}
+
+const VALID_DIVISION_SET = new Set<string>(DIVISIONS);
+
+function parseAcceptedEntry(raw: unknown): AcceptedEntry | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  const nama = typeof data.nama === 'string' ? data.nama.trim().slice(0, CANDIDATE_LIMITS.NAMA_MAX) : '';
+  const nim = typeof data.nim === 'string' ? data.nim.trim().slice(0, CANDIDATE_LIMITS.NIM_MAX) : '';
+  const divisiRaw = typeof data.divisi === 'string' ? data.divisi.trim() : '';
+  if (!nama || !VALID_DIVISION_SET.has(divisiRaw)) return null;
+  return {
+    nama,
+    nim,
+    divisi: divisiRaw as DivisionName,
+  };
+}
+
+export function buildAcceptedEntriesFromCandidates(candidates: CandidateData[]): AcceptedEntry[] {
+  return candidates
+    .filter((c) => c.status === 'DITERIMA')
+    .map((c) =>
+      parseAcceptedEntry({
+        nama: c.nama,
+        nim: c.nim,
+        divisi: c.divisi,
+      })
+    )
+    .filter((entry): entry is AcceptedEntry => entry !== null)
+    .sort((a, b) => {
+      const divCmp = a.divisi.localeCompare(b.divisi, 'id');
+      if (divCmp !== 0) return divCmp;
+      return a.nama.localeCompare(b.nama, 'id', { sensitivity: 'base' });
+    })
+    .slice(0, 300);
+}
+
+export function subscribeAcceptedBoard(
+  onChange: (board: AcceptedBoardData) => void,
+  onError?: (message: string) => void
+): Unsubscribe {
+  const ref = doc(db, 'accepted_board', 'current');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (!snap.exists()) {
+        onChange({ entries: [] });
+        return;
+      }
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      const rawEntries = Array.isArray(data.entries) ? data.entries : [];
+      const entries = rawEntries
+        .map(parseAcceptedEntry)
+        .filter((item): item is AcceptedEntry => item !== null)
+        .slice(0, 300);
+      const updatedAt = parseTimestampOrString(data.updatedAt);
+      onChange({ entries, updatedAt });
+    },
+    (error) => {
+      if (onError) onError(extractQueueErrorMessage(error));
+    }
+  );
+}
+
+export async function getAcceptedBoardOnce(): Promise<{
+  exists: boolean;
+  data: AcceptedBoardData;
+}> {
+  const docPath = 'accepted_board/current';
+  try {
+    const snap = await getDoc(doc(db, 'accepted_board', 'current'));
+    if (!snap.exists()) {
+      return { exists: false, data: { entries: [] } };
+    }
+    const raw = (snap.data() || {}) as Record<string, unknown>;
+    const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
+    const entries = rawEntries
+      .map(parseAcceptedEntry)
+      .filter((item): item is AcceptedEntry => item !== null)
+      .slice(0, 300);
+    return {
+      exists: true,
+      data: {
+        entries,
+        updatedAt: parseTimestampOrString(raw.updatedAt),
+      },
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, docPath);
+  }
+}
+
+export async function syncAcceptedBoardFromCandidates(
+  candidates?: CandidateData[]
+): Promise<{ count: number }> {
+  const source = candidates ?? (await listAllCandidates(300));
+  const entries = buildAcceptedEntriesFromCandidates(source);
+  try {
+    await setDoc(doc(db, 'accepted_board', 'current'), {
+      entries,
+      updatedAt: serverTimestamp(),
+    });
+    return { count: entries.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'accepted_board/current');
+  }
+}
+
 export async function seedSampleCandidates(samples: CandidateInput[]): Promise<number> {
   const bounded = samples.slice(0, 10).map(sanitizeCandidateInput);
   const batch = writeBatch(db);

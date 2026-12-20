@@ -396,6 +396,57 @@
         "queue",
         "updatedAt"
       ]
+    },
+    "AcceptedEntry": {
+      "title": "AcceptedEntry",
+      "description": "Data publik peserta yang diterima untuk ditampilkan di halaman /keterima (tanpa kodeUnik atau PII kontak).",
+      "type": "object",
+      "properties": {
+        "nama": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nim": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "divisi": {
+          "type": "string",
+          "enum": [
+            "Humas",
+            "RnD",
+            "Medinfo",
+            "PSDM",
+            "Ecotif"
+          ]
+        }
+      },
+      "required": [
+        "nama",
+        "nim",
+        "divisi"
+      ]
+    },
+    "AcceptedBoard": {
+      "title": "AcceptedBoard",
+      "description": "Daftar publik peserta diterima per divisi yang dibaca oleh siapa saja di route /keterima.",
+      "type": "object",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "maxItems": 300,
+          "items": { "$ref": "#/entities/AcceptedEntry" }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entries",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -446,6 +497,12 @@
         "$ref": "#/entities/QueueState"
       },
       "description": "Status giliran screening yang dibaca publik di /antrean dan hanya boleh diubah admin antrean atau admin."
+    },
+    "/accepted_board/current": {
+      "schema": {
+        "$ref": "#/entities/AcceptedBoard"
+      },
+      "description": "Daftar publik peserta diterima (nama, nim, divisi) untuk tabel /keterima; hanya boleh ditulis admin terverifikasi."
     }
   }
 }

@@ -172,6 +172,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAcceptedEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['nama', 'nim', 'divisi'])
+        && entry.keys().hasOnly(['nama', 'nim', 'divisi'])
+        && entry.nama is string && entry.nama.size() >= 1 && entry.nama.size() <= 120
+        && entry.nim is string && entry.nim.size() <= 32
+        && entry.divisi is string && entry.divisi in ['Humas', 'RnD', 'Medinfo', 'PSDM', 'Ecotif'];
+    }
+
+    function isValidAcceptedBoard(data) {
+      return data.keys().hasAll(['entries', 'updatedAt'])
+        && data.keys().hasOnly(['entries', 'updatedAt'])
+        && data.entries is list && data.entries.size() <= 300
+        && (data.entries.size() == 0 || isValidAcceptedEntry(data.entries[0]))
+        && data.updatedAt is timestamp;
+    }
+
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'role', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['email', 'role', 'createdAt', 'updatedAt'])
@@ -334,6 +351,17 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (hasQueueAdminSession() || isAdmin());
       allow delete: if isAdmin() && stateId == 'current';
+    }
+
+    match /accepted_board/{boardId} {
+      allow get: if boardId == 'current';
+      allow list: if false;
+      allow create, update: if isVerifiedUser()
+        && boardId == 'current'
+        && isValidAcceptedBoard(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isAdmin() && boardId == 'current';
     }
 
     match /admins/{adminId} {

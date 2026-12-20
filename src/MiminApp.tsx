@@ -50,6 +50,7 @@ import {
   signInWithGooglePopup,
   signOutAdmin,
   subscribeAuthState,
+  syncAcceptedBoardFromCandidates,
   VALID_ID_REGEX,
   VALID_URL_REGEX,
   type AdminUserRecord,
@@ -326,7 +327,13 @@ export default function MiminApp() {
       await removeCandidatesBatch(list);
       setCandidates((prev) => prev.filter((c) => !selectedKodeUniks.has(c.kodeUnik)));
       setSelectedKodeUniks(new Set());
-      setCandidatesNotice({ type: 'ok', text: `${list.length} data peserta terpilih berhasil dihapus.` });
+      const syncRes = await syncAcceptedBoardFromCandidates().catch(() => null);
+      setCandidatesNotice({
+        type: 'ok',
+        text: syncRes
+          ? `${list.length} data peserta terpilih berhasil dihapus. Tabel /keterima disinkronkan (${syncRes.count} diterima).`
+          : `${list.length} data peserta terpilih berhasil dihapus.`,
+      });
     } catch (err) {
       setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
     } finally {
@@ -343,7 +350,11 @@ export default function MiminApp() {
       setCandidates([]);
       setSelectedKodeUniks(new Set());
       setConfirmDeleteAll(false);
-      setCandidatesNotice({ type: 'ok', text: 'Semua data peserta berhasil dihapus dari Firestore.' });
+      await syncAcceptedBoardFromCandidates([]).catch(() => null);
+      setCandidatesNotice({
+        type: 'ok',
+        text: 'Semua data peserta berhasil dihapus dan tabel /keterima dikosongkan.',
+      });
     } catch (err) {
       setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
     } finally {
@@ -495,7 +506,13 @@ export default function MiminApp() {
       }
 
       const savedCount = await saveCandidatesBatch(inputs);
-      setCandidatesNotice({ type: 'ok', text: `Berhasil mengimport ${savedCount} peserta dari file CSV.` });
+      const syncRes = await syncAcceptedBoardFromCandidates().catch(() => null);
+      setCandidatesNotice({
+        type: 'ok',
+        text: syncRes
+          ? `Berhasil mengimport ${savedCount} peserta dari file CSV. Tabel /keterima disinkronkan (${syncRes.count} diterima).`
+          : `Berhasil mengimport ${savedCount} peserta dari file CSV.`,
+      });
       await loadCandidates();
     } catch (err) {
       setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
@@ -549,6 +566,9 @@ export default function MiminApp() {
     null
   );
   const [confirmDeleteQueueAdmin, setConfirmDeleteQueueAdmin] = useState(false);
+
+  // Public Accepted Board (/keterima) sync state
+  const [syncingAcceptedBoard, setSyncingAcceptedBoard] = useState(false);
 
   // Auth Listener
   useEffect(() => {
@@ -889,12 +909,14 @@ export default function MiminApp() {
         editorMode === 'edit'
       );
       setEditorOpen(false);
+      const syncRes = await syncAcceptedBoardFromCandidates().catch(() => null);
       setCandidatesNotice({
         type: 'ok',
         text:
-          editorMode === 'edit'
+          (editorMode === 'edit'
             ? `Data peserta ${kode} berhasil diperbarui.`
-            : `Peserta ${kode} berhasil ditambahkan ke Firestore.`,
+            : `Peserta ${kode} berhasil ditambahkan ke Firestore.`) +
+          (syncRes ? ` Tabel /keterima disinkronkan (${syncRes.count} diterima).` : ''),
       });
       await loadCandidates();
     } catch (err) {
@@ -953,11 +975,33 @@ export default function MiminApp() {
       await removeCandidate(kodeUnik);
       setConfirmDeleteCode(null);
       setCandidates((prev) => prev.filter((item) => item.kodeUnik !== kodeUnik));
-      setCandidatesNotice({ type: 'ok', text: `Data peserta ${kodeUnik} telah dihapus.` });
+      const syncRes = await syncAcceptedBoardFromCandidates().catch(() => null);
+      setCandidatesNotice({
+        type: 'ok',
+        text: syncRes
+          ? `Data peserta ${kodeUnik} telah dihapus. Tabel /keterima disinkronkan (${syncRes.count} diterima).`
+          : `Data peserta ${kodeUnik} telah dihapus.`,
+      });
     } catch (err) {
       setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
     } finally {
       setDeletingCode(null);
+    }
+  }
+
+  async function handleSyncAcceptedBoard() {
+    setSyncingAcceptedBoard(true);
+    setCandidatesNotice(null);
+    try {
+      const { count } = await syncAcceptedBoardFromCandidates();
+      setCandidatesNotice({
+        type: 'ok',
+        text: `Daftar diterima berhasil dipublikasikan ke /keterima (${count} peserta berstatus Diterima).`,
+      });
+    } catch (err) {
+      setCandidatesNotice({ type: 'err', text: extractReadableError(err) });
+    } finally {
+      setSyncingAcceptedBoard(false);
     }
   }
 
@@ -966,15 +1010,20 @@ export default function MiminApp() {
     setCandidatesNotice(null);
     try {
       const inserted = await seedSampleCandidates(SAMPLE_CANDIDATES);
+      const syncRes = await syncAcceptedBoardFromCandidates().catch(() => null);
       if (inserted === 0) {
         setCandidatesNotice({
           type: 'ok',
-          text: 'Semua 8 data contoh (TI27-001 s.d. TI27-008) sudah tersedia di Firestore.',
+          text: syncRes
+            ? `Semua 8 data contoh sudah tersedia. Tabel /keterima disinkronkan (${syncRes.count} diterima).`
+            : 'Semua 8 data contoh (TI27-001 s.d. TI27-008) sudah tersedia di Firestore.',
         });
       } else {
         setCandidatesNotice({
           type: 'ok',
-          text: `${inserted} data peserta contoh berhasil ditambahkan ke Firestore.`,
+          text: syncRes
+            ? `${inserted} data peserta contoh berhasil ditambahkan. Tabel /keterima disinkronkan (${syncRes.count} diterima).`
+            : `${inserted} data peserta contoh berhasil ditambahkan ke Firestore.`,
         });
         await loadCandidates();
       }
@@ -1929,6 +1978,38 @@ export default function MiminApp() {
                   <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-rose-700">
                     {candidateStats.belum}
                   </p>
+                </div>
+              </div>
+
+              {/* Public Accepted Board (/keterima) Sync Bar */}
+              <div className="mb-5 px-4 py-3 bg-white border border-slate-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#100c20]">
+                    Tabel Publik <span className="font-mono">/keterima</span>
+                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Menampilkan nama, NIM, dan divisi peserta berstatus Diterima secara publik per kolom divisi (tanpa kode unik atau kontak).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleSyncAcceptedBoard()}
+                    disabled={syncingAcceptedBoard}
+                    className="px-3 py-1.5 rounded-lg bg-[#100c20] text-white text-xs font-medium hover:bg-[#1f183d] disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingAcceptedBoard ? 'animate-spin' : ''}`} />
+                    <span>{syncingAcceptedBoard ? 'Menyinkronkan...' : 'Sinkronkan /keterima'}</span>
+                  </button>
+                  <a
+                    href="/keterima"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Buka Tabel</span>
+                  </a>
                 </div>
               </div>
 

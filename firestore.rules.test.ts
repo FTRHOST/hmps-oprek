@@ -176,5 +176,37 @@ export const DIRTY_DOZEN_CASES = [
     auth: { uid: 'anon1', isAnonymous: true },
     payload: null,
     expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 22,
+    target: '/accepted_board/current',
+    op: 'write',
+    auth: null,
+    payload: { entries: [{ nama: 'Fake', nim: '000', divisi: 'Humas' }], updatedAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 23,
+    target: '/accepted_board',
+    op: 'list',
+    auth: null,
+    payload: null,
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 24,
+    target: '/accepted_board/current',
+    op: 'create',
+    auth: { uid: 'admin', token: { email: 'fathironmy4@gmail.com', email_verified: true } },
+    payload: { entries: [{ nama: 'Budi', nim: '123', divisi: 'Humas', kodeUnik: 'SECRET' }], updatedAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 25,
+    target: '/accepted_board/current',
+    op: 'update',
+    auth: { uid: 'anon1', isAnonymous: true },
+    payload: { entries: [], updatedAt: '2026-12-20T00:00:00Z' },
+    expected: 'PERMISSION_DENIED'
   }
 ];
