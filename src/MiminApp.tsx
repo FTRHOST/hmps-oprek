@@ -273,6 +273,7 @@ export default function MiminApp() {
   const [waktuLocal, setWaktuLocal] = useState(defaultTargetLocalValue);
   const [linkPendaftaran, setLinkPendaftaran] = useState(DEFAULT_CONFIG.linkPendaftaran);
   const [configSaving, setConfigSaving] = useState(false);
+  const [waktuIsLegacyString, setWaktuIsLegacyString] = useState(false);
   const [configNotice, setConfigNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Candidates State
@@ -585,6 +586,7 @@ export default function MiminApp() {
     try {
       const res = await getPortalSettingsOnce();
       setConfigExists(res.exists);
+      setWaktuIsLegacyString(res.waktuIsLegacyString);
       if (res.data) {
         setJudul(res.data.judul || DEFAULT_CONFIG.judul);
         setJudulKedua(res.data.judulKedua ?? DEFAULT_CONFIG.judulKedua);
@@ -785,9 +787,10 @@ export default function MiminApp() {
         linkPendaftaran: trimmedLink,
       });
       setConfigExists(true);
+      setWaktuIsLegacyString(false);
       setConfigNotice({
         type: 'ok',
-        text: 'Konfigurasi portal berhasil disimpan ke Firestore dan langsung aktif di halaman utama.',
+        text: 'Konfigurasi portal berhasil disimpan ke Firestore dengan kunci waktu server (Timestamp) yang aktif.',
       });
     } catch (err) {
       setConfigNotice({ type: 'err', text: extractReadableError(err) });
@@ -1640,6 +1643,12 @@ export default function MiminApp() {
               {!configExists && !configLoading && (
                 <div className="mb-5 p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
                   Dokumen <span className="font-mono">portal_settings/config</span> belum dibuat di Firestore. Klik <strong>Simpan Konfigurasi</strong> di bawah untuk membuat dan menyinkronkannya.
+                </div>
+              )}
+
+              {configExists && waktuIsLegacyString && !configLoading && (
+                <div className="mb-5 p-3.5 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-900">
+                  Format waktu pengumuman saat ini masih berupa teks lama. Klik <strong>Simpan Konfigurasi</strong> sekali lagi untuk memperbaruinya ke format waktu server (Timestamp) agar kunci pengumuman aktif di sisi Firestore.
                 </div>
               )}
 

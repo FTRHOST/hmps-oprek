@@ -1816,7 +1816,11 @@
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 
   <script type="module">
-    import { subscribePortalSettings, fetchCandidateByCode } from '/src/firebase.ts';
+    import {
+      subscribePortalSettings,
+      fetchCandidateByCode,
+      AnnouncementLockedError
+    } from '/src/firebase.ts';
     import { downloadSuratPemberitahuan } from '/src/suratPemberitahuan.ts';
 
     (function () {
@@ -1844,110 +1848,69 @@
       });
 
       /* ====================================================================
-         2. FIRESTORE STATE & FALLBACK SEED DATA
+         2. FIRESTORE STATE & SERVER TIME SYNC
          ==================================================================== */
 
-      const SEED_CANDIDATES = [
-        {
-          nim: '2027001',
-          kodeUnik: 'TI27-001',
-          nama: 'Nadia Putri Pratiwi',
-          divisi: 'RnD',
-          foto: '',
-          wawancara: 92,
-          teknis: 94,
-          komitmen: 90,
-          status: 'DITERIMA',
-          catatan: 'Selamat! Kamu dinyatakan lolos dan bergabung di Research and Development (RnD) HMPS TI UIN Salatiga. Harap hadir pada rapat perdana kepengurusan pekan depan.'
-        },
-        {
-          nim: '2027002',
-          kodeUnik: 'TI27-002',
-          nama: 'Raka Pratama Wijaya',
-          divisi: 'Medinfo',
-          foto: '',
-          wawancara: 88,
-          teknis: 91,
-          komitmen: 86,
-          status: 'DITERIMA',
-          catatan: 'Selamat bergabung di Visual Communication (Medinfo) HMPS TI UIN Salatiga. Portofolio desain editorial dan konten kreatifmu sangat relevan dengan program kerja periode ini.'
-        },
-        {
-          nim: '2027003',
-          kodeUnik: 'TI27-003',
-          nama: 'Fajar Ramadhan Hakim',
-          divisi: 'PSDM',
-          foto: '',
-          wawancara: 81,
-          teknis: 76,
-          komitmen: 84,
-          status: 'CADANGAN',
-          catatan: 'Kamu masuk dalam daftar cadangan Talent Development (PSDM). Panitia akan menghubungi melalui kontak terdaftar apabila kuota penyesuaian dibuka.'
-        },
-        {
-          nim: '2027004',
-          kodeUnik: 'TI27-004',
-          nama: 'Siti Aisyah Kartika',
-          divisi: 'Ecotif',
-          foto: '',
-          wawancara: 68,
-          teknis: 65,
-          komitmen: 70,
-          status: 'BELUM LOLOS',
-          catatan: 'Terima kasih telah berpartisipasi dalam Open Recruitment HMPS TI UIN Salatiga. Jangan berkecil hati, terus kembangkan potensimu dan nantikan kepanitiaan terbuka berikutnya.'
-        },
-        {
-          nim: '2027005',
-          kodeUnik: 'TI27-005',
-          nama: 'Dimas Bagaskara',
-          divisi: 'Humas',
-          foto: '',
-          wawancara: 89,
-          teknis: 85,
-          komitmen: 93,
-          status: 'DITERIMA',
-          catatan: 'Selamat! Kemampuan komunikasi publik dan relasi eksternalmu terpilih untuk memperkuat Public Image Department (Humas) HMPS TI UIN Salatiga.'
-        },
-        {
-          nim: '2027006',
-          kodeUnik: 'TI27-006',
-          nama: 'Clarissa Aurelia Tan',
-          divisi: 'PSDM',
-          foto: '',
-          wawancara: 90,
-          teknis: 88,
-          komitmen: 92,
-          status: 'DITERIMA',
-          catatan: 'Selamat bergabung di Talent Development (PSDM). Semangat kepemimpinan dan pengembangan potensi mahasiswa yang kamu bawa siap memperkuat himpunan.'
-        },
-        {
-          nim: '2027007',
-          kodeUnik: 'TI27-007',
-          nama: 'Bagus Setiawan Putra',
-          divisi: 'RnD',
-          foto: '',
-          wawancara: 79,
-          teknis: 82,
-          komitmen: 77,
-          status: 'CADANGAN',
-          catatan: 'Kamu tercatat sebagai kandidat cadangan Research and Development (RnD). Pantau informasi lanjutan dari tim penilai dalam 3x24 jam.'
-        },
-        {
-          nim: '2027008',
-          kodeUnik: 'TI27-008',
-          nama: 'Meilani Kusuma Dewi',
-          divisi: 'Ecotif',
-          foto: '',
-          wawancara: 87,
-          teknis: 90,
-          komitmen: 88,
-          status: 'DITERIMA',
-          catatan: 'Selamat! Gagasan kewirausahaan kreatifmu terpilih untuk memperkuat Creative Economy Department (Ecotif) HMPS TI UIN Salatiga.'
-        }
-      ];
-
-      const candidates = SEED_CANDIDATES.slice();
       let portalSettingsReady = false;
+      let serverTimeSynced = false;
+      let serverTimeError = false;
+      let serverBaseMs = 0;
+      let perfBaseMs = 0;
+      let serverTimeSyncPromise = null;
+
+      function getServerNowMs() {
+        if (!serverTimeSynced) return null;
+        return serverBaseMs + (performance.now() - perfBaseMs);
+      }
+
+      async function syncServerTime() {
+        if (serverTimeSyncPromise) return serverTimeSyncPromise;
+        serverTimeSyncPromise = (async () => {
+          const basePath = window.location.pathname || '/';
+          const nonce = `${performance.now().toFixed(0)}-${Math.random().toString(36).slice(2, 8)}`;
+          const probeUrl = `${basePath}?_ts=${nonce}`;
+          const methods = ['HEAD', 'GET'];
+          for (const method of methods) {
+            try {
+              const t0 = performance.now();
+              const res = await fetch(probeUrl, {
+                method,
+                cache: 'no-store',
+                credentials: 'same-origin'
+              });
+              const t1 = performance.now();
+              const dateHeader = res.headers.get('date');
+              if (dateHeader) {
+                const parsed = Date.parse(dateHeader);
+                if (!Number.isNaN(parsed)) {
+                  // RFC 7231 Date has 1-second precision; midpoint compensates RTT
+                  serverBaseMs = parsed + 500;
+                  perfBaseMs = (t0 + t1) / 2;
+                  serverTimeSynced = true;
+                  serverTimeError = false;
+                  updateCountdownUI();
+                  return true;
+                }
+              }
+            } catch (err) {
+              console.warn('Gagal menyinkronkan waktu server:', err);
+            }
+          }
+          serverTimeError = !serverTimeSynced;
+          updateCountdownUI();
+          return serverTimeSynced;
+        })().finally(() => {
+          serverTimeSyncPromise = null;
+        });
+        return serverTimeSyncPromise;
+      }
+
+      void syncServerTime();
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          void syncServerTime();
+        }
+      });
       const settings = {
         judul: '',
         judulKedua: '',
@@ -2019,11 +1982,14 @@
 
       function getRemainingMs() {
         const target = new Date(settings.targetISO).getTime();
-        if (Number.isNaN(target)) return 0;
-        return Math.max(0, target - Date.now());
+        if (Number.isNaN(target)) return Number.POSITIVE_INFINITY;
+        const nowServer = getServerNowMs();
+        if (nowServer === null) return Number.POSITIVE_INFINITY;
+        return Math.max(0, target - nowServer);
       }
 
       function isAnnouncementOpen() {
+        if (!portalSettingsReady || !serverTimeSynced) return false;
         return getRemainingMs() <= 0;
       }
 
@@ -2044,6 +2010,26 @@
 
       function updateCountdownUI() {
         if (!portalSettingsReady) return;
+        if (!serverTimeSynced) {
+          elDays.textContent = '--';
+          elHours.textContent = '--';
+          elMins.textContent = '--';
+          elSecs.textContent = '--';
+          elHeroBadge.textContent = serverTimeError ? 'Sinkronisasi Waktu Gagal' : 'Memverifikasi Waktu';
+          elHeroBadge.classList.remove('is-open');
+          elHeroTargetText.textContent = serverTimeError
+            ? 'Muat ulang halaman untuk memverifikasi waktu server'
+            : 'Menyinkronkan dengan waktu server...';
+          if (lastOpenState !== false) {
+            lastOpenState = false;
+            if (elHeroCountdownPanel) elHeroCountdownPanel.style.display = 'block';
+            if (elHeroCodePanel) elHeroCodePanel.classList.remove('is-visible');
+            if (currentStageView === 'hasil') {
+              switchStageView('beranda');
+            }
+          }
+          return;
+        }
         const ms = getRemainingMs();
         const open = isAnnouncementOpen();
         const totalSecs = Math.floor(ms / 1000);
@@ -2192,8 +2178,15 @@
           elUniqueCodeError.textContent = 'Data pengumuman sedang dimuat. Silakan coba lagi sebentar.';
           return;
         }
+        if (!serverTimeSynced) {
+          await syncServerTime();
+        }
+        if (!serverTimeSynced) {
+          elUniqueCodeError.textContent = 'Waktu server belum dapat diverifikasi. Periksa koneksi Anda lalu muat ulang halaman.';
+          return;
+        }
         if (!isAnnouncementOpen()) {
-          elUniqueCodeError.textContent = 'Pengumuman belum dibuka.';
+          elUniqueCodeError.textContent = 'Pengumuman belum dibuka berdasarkan waktu server.';
           return;
         }
 
@@ -2209,15 +2202,17 @@
         try {
           found = await fetchCandidateByCode(q);
         } catch (err) {
+          if (err instanceof AnnouncementLockedError || (err && err.name === 'AnnouncementLockedError')) {
+            elUniqueCodeError.textContent = err.message || 'Pengumuman belum dibuka berdasarkan waktu server.';
+            await syncServerTime();
+            if (!isAnnouncementOpen() && currentStageView === 'hasil') {
+              switchStageView('beranda');
+            }
+            return;
+          }
           console.error(err);
-        }
-
-        if (!found) {
-          const lower = q.toLowerCase();
-          found = candidates.find(c =>
-            (c.kodeUnik && c.kodeUnik.toLowerCase() === lower) ||
-            c.nim.toLowerCase() === lower
-          ) || null;
+          elUniqueCodeError.textContent = 'Gagal memeriksa kode unik saat ini. Silakan coba lagi sebentar.';
+          return;
         }
 
         if (!found) {

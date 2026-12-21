@@ -71,6 +71,16 @@ service cloud.firestore {
           '058d831638c312f18db937e1d5c482fdcbb6647842aa8132a4ed069782d3f721';
     }
 
+    // Kunci waktu sisi server: pengumuman hanya boleh dibaca publik apabila
+    // waktu server Firestore (request.time) sudah mencapai atau melewati
+    // waktuPengumuman (wajib bertipe Timestamp) di /portal_settings/config.
+    // Mengubah jam perangkat di browser tidak dapat melewati pemeriksaan ini.
+    function isAnnouncementReleased() {
+      return exists(/databases/$(database)/documents/portal_settings/config) &&
+        get(/databases/$(database)/documents/portal_settings/config).data.waktuPengumuman is timestamp &&
+        request.time >= get(/databases/$(database)/documents/portal_settings/config).data.waktuPengumuman;
+    }
+
     // 3. Entity Validation Blueprints
     function isValidPortalSetting(data) {
       return data.keys().hasAll(['judul', 'subJudul', 'waktuPengumuman', 'linkPendaftaran', 'createdAt', 'updatedAt'])
@@ -78,10 +88,7 @@ service cloud.firestore {
         && data.judul is string && data.judul.size() >= 1 && data.judul.size() <= 120
         && (!('judulKedua' in data) || (data.judulKedua is string && data.judulKedua.size() <= 120))
         && data.subJudul is string && data.subJudul.size() >= 1 && data.subJudul.size() <= 500
-        && (
-          data.waktuPengumuman is timestamp ||
-          (data.waktuPengumuman is string && data.waktuPengumuman.size() >= 1 && data.waktuPengumuman.size() <= 64)
-        )
+        && data.waktuPengumuman is timestamp
         && data.linkPendaftaran is string
         && data.linkPendaftaran.size() >= 8
         && data.linkPendaftaran.size() <= 500
@@ -226,7 +233,13 @@ service cloud.firestore {
     }
 
     match /candidates/{candidateId} {
-      allow get: if isValidId(candidateId);
+      allow get: if isValidId(candidateId) && (
+        isAdmin() ||
+        hasJudgeSession() ||
+        hasQueueAdminSession() ||
+        hasAcceptedBoardSession() ||
+        isAnnouncementReleased()
+      );
       allow list: if isAdmin() || hasJudgeSession() || hasQueueAdminSession() || hasAcceptedBoardSession();
       allow create: if isVerifiedUser()
         && isValidId(candidateId)

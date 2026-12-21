@@ -24,6 +24,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   writeBatch,
   type Unsubscribe,
@@ -216,6 +217,23 @@ export function subscribePortalSettings(
   );
 }
 
+export class AnnouncementLockedError extends Error {
+  constructor(
+    message = 'Pengumuman belum dibuka berdasarkan waktu server. Mengubah waktu perangkat tidak akan membuka akses sebelum jadwal resmi.'
+  ) {
+    super(message);
+    this.name = 'AnnouncementLockedError';
+  }
+}
+
+function isPermissionDeniedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: unknown; message?: unknown };
+  if (err.code === 'permission-denied') return true;
+  const msg = typeof err.message === 'string' ? err.message : '';
+  return msg.includes('PERMISSION_DENIED') || msg.includes('Missing or insufficient permissions');
+}
+
 export async function fetchCandidateByCode(rawCode: string): Promise<CandidateData | null> {
   const cleaned = rawCode.trim().slice(0, CANDIDATE_LIMITS.KODE_MAX);
   if (!cleaned || !VALID_ID_REGEX.test(cleaned)) {
@@ -243,6 +261,9 @@ export async function fetchCandidateByCode(rawCode: string): Promise<CandidateDa
         };
       }
     } catch (error) {
+      if (isPermissionDeniedError(error)) {
+        throw new AnnouncementLockedError();
+      }
       handleFirestoreError(error, OperationType.GET, docPath);
     }
   }
@@ -295,16 +316,19 @@ export async function checkAdminAccess(
 export async function getPortalSettingsOnce(): Promise<{
   exists: boolean;
   data: PortalSettingsData | null;
+  waktuIsLegacyString: boolean;
 }> {
   const docPath = 'portal_settings/config';
   try {
     const snap = await getDoc(doc(db, 'portal_settings', 'config'));
     if (!snap.exists()) {
-      return { exists: false, data: null };
+      return { exists: false, data: null, waktuIsLegacyString: false };
     }
+    const raw = (snap.data() || {}) as Record<string, unknown>;
     return {
       exists: true,
-      data: parsePortalSnapshotData((snap.data() || {}) as Record<string, unknown>),
+      data: parsePortalSnapshotData(raw),
+      waktuIsLegacyString: typeof raw.waktuPengumuman === 'string',
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, docPath);
@@ -331,7 +355,7 @@ export async function savePortalSettings(input: PortalSettingsInput): Promise<vo
     throw new Error('Link pendaftaran harus diawali http:// atau https://.');
   }
 
-  const waktuPengumuman = parsedDate.toISOString().slice(0, PORTAL_LIMITS.WAKTU_MAX);
+  const waktuPengumuman = Timestamp.fromDate(parsedDate);
   const docPath = 'portal_settings/config';
   const ref = doc(db, 'portal_settings', 'config');
 

@@ -25,7 +25,7 @@
         "waktuPengumuman": {
           "type": "string",
           "format": "date-time",
-          "description": "Waktu target pengumuman dibuka (ISO-8601 date-time atau Firestore Timestamp).",
+          "description": "Waktu target pengumuman dibuka (wajib Firestore Timestamp agar Firestore Rules dapat membandingkan dengan request.time).",
           "minLength": 1,
           "maxLength": 64
         },

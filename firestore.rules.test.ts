@@ -208,5 +208,21 @@ export const DIRTY_DOZEN_CASES = [
     auth: { uid: 'anon1', isAnonymous: true },
     payload: null,
     expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 26,
+    target: '/candidates/TI27-001',
+    op: 'get',
+    auth: null,
+    payload: { note: 'Attempted read when request.time < portal_settings/config.waktuPengumuman (device clock forged forward)' },
+    expected: 'PERMISSION_DENIED'
+  },
+  {
+    id: 27,
+    target: '/portal_settings/config',
+    op: 'update',
+    auth: { uid: 'admin', token: { email: 'fathironmy4@gmail.com', email_verified: true } },
+    payload: { waktuPengumuman: '2027-01-31T08:00:00.000Z' },
+    expected: 'PERMISSION_DENIED'
   }
 ];

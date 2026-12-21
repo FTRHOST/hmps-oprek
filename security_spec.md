@@ -6,12 +6,12 @@
    - Only valid document IDs matching `^[a-zA-Z0-9_\-]+$` (`<= 128` chars) are permitted.
    - `judul` must be a non-empty string (`1..120` chars).
    - `subJudul` must be a non-empty string (`1..500` chars).
-   - `waktuPengumuman` must be either a Firestore `timestamp` or a non-empty ISO string (`1..64` chars).
+   - `waktuPengumuman` must be a Firestore `timestamp` so security rules can compare it directly against `request.time`.
    - `linkPendaftaran` must be an HTTP/HTTPS URL (`8..500` chars, matching `^https?://.+`).
    - Only verified admins (`isAdmin()` + `email_verified == true`) may create, update, or delete `portal_settings`. Public list queries are disabled (`allow list: if false`).
 3. **Candidate Result Lookup (`candidates/{candidateId}`)**:
-   - Single-document `get` is permitted only with a valid `candidateId` matching `^[a-zA-Z0-9_\-]+$`, keyed by the secret `kodeUnik`.
-   - `allow list` is restricted exclusively to verified admins (`isAdmin()`), judge session holders (`hasJudgeSession()`), and queue admin session holders (`hasQueueAdminSession()`) so public/unauthenticated users cannot enumerate candidates while authenticated staff can manage them.
+   - Single-document `get` is permitted only with a valid `candidateId` matching `^[a-zA-Z0-9_\-]+$`, keyed by the secret `kodeUnik`, AND only when `request.time >= portal_settings/config.waktuPengumuman` (or when called by verified staff: `isAdmin()`, `hasJudgeSession()`, `hasQueueAdminSession()`, or `hasAcceptedBoardSession()`). Changing the client device clock cannot bypass this gate.
+   - `allow list` is restricted exclusively to verified admins (`isAdmin()`), judge session holders (`hasJudgeSession()`), queue admin session holders (`hasQueueAdminSession()`), and `/keterima` session holders (`hasAcceptedBoardSession()`).
    - `divisi` is restricted to `['Humas', 'RnD', 'Medinfo', 'PSDM', 'Ecotif']`.
    - `status` is restricted to `['DITERIMA', 'CADANGAN', 'BELUM LOLOS']`.
    - Only verified admins may create, update, or delete candidate documents, with `createdAt` immutable and `updatedAt == request.time`.
